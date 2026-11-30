@@ -131,77 +131,20 @@
             </div>
         @endif
 
-        <!-- ================= PENCARIAN CEPAT & FILTER KATEGORI ================= -->
-        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-4">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <div>
-                    <h2 class="text-xl font-extrabold text-[#071d40] tracking-tight">
-                        Pilih Layanan Yang Ingin Anda Ajukan
-                    </h2>
-                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                        Layanan terpadu Balai Harta Peninggalan dan Kurator Negara Surabaya
-                    </p>
-                </div>
-
-                <!-- Live Search Box -->
-                <div class="relative w-full md:w-80">
-                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                        </svg>
-                    </div>
-                    <input type="text" 
-                           x-model="search" 
-                           placeholder="Cari layanan (wasiat, waris, wali...)" 
-                           class="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1d68d8] focus:bg-white transition" />
-                    <button x-show="search.length > 0" 
-                            @click="search = ''" 
-                            type="button" 
-                            class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-        <!-- Tab Filter Kategori & Search Bar -->
+        <!-- ================= KATALOG LAYANAN ================= -->
         @php
             $canNotaris = Auth::user()?->canAccessNotarisServices() ?? false;
             $canPengacara = Auth::user()?->canAccessPengacaraServices() ?? false;
-            $wasiatCount = 1 + ($canNotaris ? 2 : 0);
-            $hartaCount = 3 + ($canPengacara ? 1 : 0);
-            $totalServices = 2 + $wasiatCount + $hartaCount;
         @endphp
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <!-- Filter Tabs -->
-            <div class="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-semibold no-scrollbar">
-                <button type="button" 
-                        @click="activeTab = 'all'" 
-                        :class="activeTab === 'all' ? 'bg-[#0b2e66] text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-                        class="px-3.5 py-1.5 rounded-lg transition shrink-0">
-                    Semua Layanan ({{ $totalServices }})
-                </button>
-                <button type="button" 
-                        @click="activeTab = 'wasiat'" 
-                        :class="activeTab === 'wasiat' ? 'bg-[#0b2e66] text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-                        class="px-3.5 py-1.5 rounded-lg transition shrink-0">
-                    Wasiat &amp; Waris ({{ $wasiatCount }})
-                </button>
-                <button type="button" 
-                        @click="activeTab = 'perlindungan'" 
-                        :class="activeTab === 'perlindungan' ? 'bg-[#0b2e66] text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-                        class="px-3.5 py-1.5 rounded-lg transition shrink-0">
-                    Perlindungan Hukum (2)
-                </button>
-                <button type="button" 
-                        @click="activeTab = 'harta'" 
-                        :class="activeTab === 'harta' ? 'bg-[#0b2e66] text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-                        class="px-3.5 py-1.5 rounded-lg transition shrink-0">
-                    Pengurusan Harta &amp; Kepailitan ({{ $hartaCount }})
-                </button>
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-4">
+            <div>
+                <h2 class="text-xl font-extrabold text-[#071d40] tracking-tight">
+                    Pilih Layanan Yang Ingin Anda Ajukan
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                    Layanan terpadu Balai Harta Peninggalan dan Kurator Negara Surabaya
+                </p>
             </div>
-        </div>
 
         <!-- ================= KATALOG LAYANAN ================= -->
         <div class="flex flex-wrap justify-center gap-3.5 sm:gap-4">
