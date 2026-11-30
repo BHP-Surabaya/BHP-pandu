@@ -8,6 +8,9 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
+use App\Http\Controllers\Auth\TwoFactorProfileController;
+use App\Http\Controllers\Auth\TwoFactorSetupController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +24,21 @@ Route::middleware('guest')->group(function () {
         ->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
+
+    Route::get('two-factor/challenge', [TwoFactorChallengeController::class, 'create'])
+        ->name('two-factor.challenge');
+
+    Route::post('two-factor/challenge', [TwoFactorChallengeController::class, 'store'])
+        ->name('two-factor.challenge.store');
+
+    Route::get('two-factor/setup', [TwoFactorSetupController::class, 'create'])
+        ->name('two-factor.setup');
+
+    Route::post('two-factor/setup', [TwoFactorSetupController::class, 'store'])
+        ->name('two-factor.setup.store');
+
+    Route::post('two-factor/cancel', [TwoFactorChallengeController::class, 'cancel'])
+        ->name('two-factor.cancel');
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');
@@ -53,6 +71,12 @@ Route::middleware('auth')->group(function () {
     Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
 
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
+
+    Route::post('profile/two-factor/enable', [TwoFactorProfileController::class, 'enable'])
+        ->name('profile.two-factor.enable');
+
+    Route::post('profile/two-factor/reset', [TwoFactorProfileController::class, 'reset'])
+        ->name('profile.two-factor.reset');
 
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');

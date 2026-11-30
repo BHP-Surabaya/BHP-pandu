@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\GoogleAuthenticatorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,13 +13,34 @@ use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
+    public function __construct(
+        private readonly GoogleAuthenticatorService $authenticator,
+    ) {}
+
     /**
      * Display the user's profile form.
      */
     public function edit(Request $request): View
     {
+        $user = $request->user();
+        $sessionKey = $user->hasGoogle2faEnabled() ? 'profile:2fa_reset_secret' : 'profile:2fa_setup_secret';
+
+        $twoFactorSecret = $request->session()->get($sessionKey);
+        if (! is_string($twoFactorSecret) || $twoFactorSecret === '') {
+            $twoFactorSecret = $this->authenticator->generateSecret();
+            $request->session()->put($sessionKey, $twoFactorSecret);
+        }
+
+        $twoFactorQrUri = $this->authenticator->getOtpAuthUri(
+            (string) config('app.name', 'PanduBHP'),
+            $user->email,
+            $twoFactorSecret
+        );
+
         return view('profile.edit', [
-            'user' => $request->user(),
+            'user' => $user,
+            'twoFactorSecret' => $twoFactorSecret,
+            'twoFactorQrSvg' => $this->authenticator->renderQrCodeSvg($twoFactorQrUri, 180),
         ]);
     }
 

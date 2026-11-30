@@ -35,7 +35,7 @@ use Illuminate\Notifications\Notifiable;
     'password',
     'role',
 ])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'google2fa_secret'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -266,6 +266,14 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Check if the user has Google Authenticator 2FA enabled and confirmed.
+     */
+    public function hasGoogle2faEnabled(): bool
+    {
+        return ! empty($this->google2fa_secret) && $this->google2fa_enabled_at !== null;
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -275,6 +283,8 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'verified_at' => 'datetime',
+            'google2fa_enabled_at' => 'datetime',
+            'google2fa_secret' => 'encrypted',
             'password' => 'hashed',
             'nik' => EncryptedNik::class,
         ];
