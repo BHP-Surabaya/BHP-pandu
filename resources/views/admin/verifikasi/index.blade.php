@@ -341,8 +341,11 @@
                                             <span class="px-2 py-0.5 rounded-md {{ $userItem->sk_notaris ? 'bg-blue-50 text-blue-700 font-semibold border border-blue-200' : 'bg-gray-100 text-gray-400' }}">
                                                 {{ $userItem->sk_notaris ? '✓ SK Notaris' : '✗ SK Notaris' }}
                                             </span>
-                                            <span class="px-2 py-0.5 rounded-md {{ $userItem->sk_ppat ? 'bg-blue-50 text-blue-700 font-semibold border border-blue-200' : 'bg-gray-100 text-gray-400' }}">
-                                                {{ $userItem->sk_ppat ? '✓ SK PPAT' : '✗ SK PPAT' }}
+                                            @php
+                                                $hasBaSumpahNotaris = (bool) ($userItem->berita_acara_sumpah ?: $userItem->sk_ppat);
+                                            @endphp
+                                            <span class="px-2 py-0.5 rounded-md {{ $hasBaSumpahNotaris ? 'bg-blue-50 text-blue-700 font-semibold border border-blue-200' : 'bg-gray-100 text-gray-400' }}">
+                                                {{ $hasBaSumpahNotaris ? '✓ BA Sumpah Notaris' : '✗ BA Sumpah Notaris' }}
                                             </span>
                                         </div>
                                     @elseif ($userItem->isPengacara())

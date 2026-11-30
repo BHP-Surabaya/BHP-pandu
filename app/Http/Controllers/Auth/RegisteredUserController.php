@@ -36,43 +36,49 @@ class RegisteredUserController extends Controller
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
-            'nik' => ['nullable', 'string', 'max:16'],
-            'phone' => ['nullable', 'string', 'max:20'],
+            'nik' => ['required', 'string', 'max:16'],
+            'phone' => ['required', 'string', 'max:20'],
             'pekerjaan' => ['nullable', 'string', 'max:255'],
-            'pekerjaan_select' => ['nullable', 'string', 'max:100'],
+            'pekerjaan_select' => ['required_without:pekerjaan', 'nullable', 'string', 'max:100'],
             'pekerjaan_custom' => ['nullable', 'required_if:pekerjaan_select,Lainnya', 'string', 'max:255'],
-            'sk_notaris' => [Rule::requiredIf($isNotaris), 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:25600'],
-            'sk_ppat' => [Rule::requiredIf($isNotaris), 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:25600'],
-            'berita_acara_sumpah' => [Rule::requiredIf($isPengacara), 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:25600'],
-            'id_card_pengacara' => [Rule::requiredIf($isPengacara), 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:25600'],
-            'alamat_kantor' => [Rule::requiredIf($isNotaris), 'nullable', 'string', 'max:1000'],
-            'alamat_ktp' => ['nullable', 'string'],
-            'alamat_domisili' => ['nullable', 'string'],
+            'sk_notaris' => [Rule::requiredIf($isNotaris), 'nullable', 'file', 'mimes:pdf', 'max:25600'],
+            'ba_sumpah_notaris' => [Rule::requiredIf($isNotaris), 'nullable', 'file', 'mimes:pdf', 'max:25600'],
+            'berita_acara_sumpah' => [Rule::requiredIf($isPengacara), 'nullable', 'file', 'mimes:pdf', 'max:25600'],
+            'id_card_pengacara' => [Rule::requiredIf($isPengacara), 'nullable', 'file', 'mimes:pdf', 'max:25600'],
+            'alamat_kantor' => [Rule::requiredIf($isNotaris || $isPengacara), 'nullable', 'string', 'max:1000'],
+            'alamat_ktp' => ['required', 'string'],
+            'alamat_domisili' => ['required_without:domisili_sama_ktp', 'nullable', 'string'],
             'domisili_sama_ktp' => ['nullable'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
-            'terms' => ['nullable'],
+            'terms' => ['accepted'],
         ], [
+            'nik.required' => 'NIK wajib diisi.',
+            'phone.required' => 'Nomor WhatsApp / HP wajib diisi.',
+            'pekerjaan_select.required_without' => 'Jenis akun / pekerjaan wajib dipilih.',
+            'alamat_ktp.required' => 'Alamat lengkap sesuai KTP wajib diisi.',
+            'alamat_domisili.required_without' => 'Alamat domisili wajib diisi.',
+            'terms.accepted' => 'Anda harus menyetujui Syarat & Ketentuan serta Kebijakan Privasi.',
             'sk_notaris.required' => 'Berkas SK Notaris wajib diunggah untuk pendaftar Notaris.',
             'sk_notaris.file' => 'Berkas SK Notaris harus berupa file dokumen valid.',
-            'sk_notaris.mimes' => 'Format berkas SK Notaris harus berformat PDF, JPG, JPEG, atau PNG.',
+            'sk_notaris.mimes' => 'Format berkas SK Notaris wajib berupa PDF.',
             'sk_notaris.max' => 'Ukuran berkas SK Notaris maksimal 25MB.',
             'sk_notaris.uploaded' => 'Berkas SK Notaris gagal diunggah. Pastikan ukuran berkas di bawah 25MB dan file tidak rusak.',
-            'sk_ppat.required' => 'Berkas SK PPAT wajib diunggah untuk pendaftar Notaris.',
-            'sk_ppat.file' => 'Berkas SK PPAT harus berupa file dokumen valid.',
-            'sk_ppat.mimes' => 'Format berkas SK PPAT harus berformat PDF, JPG, JPEG, atau PNG.',
-            'sk_ppat.max' => 'Ukuran berkas SK PPAT maksimal 25MB.',
-            'sk_ppat.uploaded' => 'Berkas SK PPAT gagal diunggah. Pastikan ukuran berkas di bawah 25MB dan file tidak rusak.',
+            'ba_sumpah_notaris.required' => 'Berkas BA Sumpah Notaris wajib diunggah untuk pendaftar Notaris.',
+            'ba_sumpah_notaris.file' => 'Berkas BA Sumpah Notaris harus berupa file dokumen valid.',
+            'ba_sumpah_notaris.mimes' => 'Format berkas BA Sumpah Notaris wajib berupa PDF.',
+            'ba_sumpah_notaris.max' => 'Ukuran berkas BA Sumpah Notaris maksimal 25MB.',
+            'ba_sumpah_notaris.uploaded' => 'Berkas BA Sumpah Notaris gagal diunggah. Pastikan ukuran berkas di bawah 25MB dan file tidak rusak.',
             'berita_acara_sumpah.required' => 'Berkas Berita Acara Sumpah dari Pengadilan Tinggi wajib diunggah untuk pendaftar Pengacara.',
             'berita_acara_sumpah.file' => 'Berkas Berita Acara Sumpah harus berupa file dokumen valid.',
-            'berita_acara_sumpah.mimes' => 'Format berkas Berita Acara Sumpah harus berformat PDF, JPG, JPEG, atau PNG.',
+            'berita_acara_sumpah.mimes' => 'Format berkas Berita Acara Sumpah wajib berupa PDF.',
             'berita_acara_sumpah.max' => 'Ukuran berkas Berita Acara Sumpah maksimal 25MB.',
             'berita_acara_sumpah.uploaded' => 'Berkas Berita Acara Sumpah gagal diunggah. Pastikan ukuran berkas di bawah 25MB dan file tidak rusak.',
             'id_card_pengacara.required' => 'Berkas ID Card Pengacara wajib diunggah untuk pendaftar Pengacara.',
             'id_card_pengacara.file' => 'Berkas ID Card Pengacara harus berupa file dokumen valid.',
-            'id_card_pengacara.mimes' => 'Format berkas ID Card Pengacara harus berformat PDF, JPG, JPEG, atau PNG.',
+            'id_card_pengacara.mimes' => 'Format berkas ID Card Pengacara wajib berupa PDF.',
             'id_card_pengacara.max' => 'Ukuran berkas ID Card Pengacara maksimal 25MB.',
             'id_card_pengacara.uploaded' => 'Berkas ID Card Pengacara gagal diunggah. Pastikan ukuran berkas di bawah 25MB dan file tidak rusak.',
-            'alamat_kantor.required' => 'Alamat kantor notaris wajib diisi untuk pendaftar Notaris.',
+            'alamat_kantor.required' => 'Alamat kantor wajib diisi untuk pendaftar Notaris atau Pengacara.',
         ]);
 
         $pekerjaan = $request->pekerjaan;
@@ -93,13 +99,10 @@ class RegisteredUserController extends Controller
             $skNotarisPath = $request->file('sk_notaris')->store('sk_notaris', 'local');
         }
 
-        $skPpatPath = null;
-        if ($request->hasFile('sk_ppat')) {
-            $skPpatPath = $request->file('sk_ppat')->store('sk_ppat', 'local');
-        }
-
         $baSumpahPath = null;
-        if ($request->hasFile('berita_acara_sumpah')) {
+        if ($request->hasFile('ba_sumpah_notaris')) {
+            $baSumpahPath = $request->file('ba_sumpah_notaris')->store('berita_acara_sumpah', 'local');
+        } elseif ($request->hasFile('berita_acara_sumpah')) {
             $baSumpahPath = $request->file('berita_acara_sumpah')->store('berita_acara_sumpah', 'local');
         }
 
@@ -136,7 +139,7 @@ class RegisteredUserController extends Controller
             'alamat_ktp' => $alamatKtp,
             'alamat_domisili' => $alamatDomisili,
             'sk_notaris' => $skNotarisPath,
-            'sk_ppat' => $skPpatPath,
+            'sk_ppat' => null,
             'berita_acara_sumpah' => $baSumpahPath,
             'id_card_pengacara' => $idCardPengacaraPath,
             'alamat_kantor' => $alamatKantor,

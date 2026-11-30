@@ -57,7 +57,7 @@
                 <!-- Bottom Footer Note -->
                 <div class="relative z-10 text-center mt-auto pt-2">
                     <p class="text-[11px] text-blue-200/70 font-medium">
-                        Kementerian Hukum dan HAM RI
+                        Kementerian Hukum RI
                     </p>
                 </div>
             </div>
@@ -69,12 +69,34 @@
                 selectedPekerjaan: '{{ old('pekerjaan_select', (old('pekerjaan') === 'Notaris' ? 'Notaris' : (in_array(old('pekerjaan'), ['Pengacara', 'Advokat']) ? 'Pengacara' : (old('pekerjaan') === 'Perorangan' ? 'Perorangan' : '')))) }}',
                 skNotarisName: '',
                 skNotarisError: '',
-                skPpatName: '',
-                skPpatError: '',
+                baSumpahNotarisName: '',
+                baSumpahNotarisError: '',
                 baSumpahName: '',
                 baSumpahError: '',
                 idCardPengacaraName: '',
                 idCardPengacaraError: '',
+                handlePdfSelect(event, nameKey, errorKey) {
+                    this[errorKey] = '';
+                    const file = event.target.files[0];
+                    if (!file) {
+                        this[nameKey] = '';
+                        return;
+                    }
+                    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+                    if (!isPdf) {
+                        this[errorKey] = 'Format berkas harus berupa PDF (.pdf).';
+                        event.target.value = '';
+                        this[nameKey] = '';
+                        return;
+                    }
+                    if (file.size > 25 * 1024 * 1024) {
+                        this[errorKey] = 'Ukuran berkas (' + (file.size / (1024 * 1024)).toFixed(1) + ' MB) melebihi batas maksimal 25 MB.';
+                        event.target.value = '';
+                        this[nameKey] = '';
+                        return;
+                    }
+                    this[nameKey] = file.name;
+                },
                 alamatKtp: @js(old('alamat_ktp', '')),
                 domisiliSamaKtp: @js(old('domisili_sama_ktp') ? true : false),
                 alamatDomisili: @js(old('alamat_domisili', old('domisili_sama_ktp') ? old('alamat_ktp', '') : '')),
@@ -111,27 +133,27 @@
                           if (selectedPekerjaan === 'Notaris') {
                               if (!skNotarisName && !$refs.skNotarisInput?.files?.length) {
                                   $event.preventDefault();
-                                  skNotarisError = 'Berkas SK Notaris wajib diunggah untuk pendaftar Notaris.';
+                                  skNotarisError = 'Berkas SK Notaris (PDF) wajib diunggah untuk pendaftar Notaris.';
                                   $refs.skNotarisContainer?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                                   return;
                               }
-                              if (!skPpatName && !$refs.skPpatInput?.files?.length) {
+                              if (!baSumpahNotarisName && !$refs.baSumpahNotarisInput?.files?.length) {
                                   $event.preventDefault();
-                                  skPpatError = 'Berkas SK PPAT wajib diunggah untuk pendaftar Notaris.';
-                                  $refs.skPpatContainer?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                  baSumpahNotarisError = 'Berkas BA Sumpah Notaris (PDF) wajib diunggah untuk pendaftar Notaris.';
+                                  $refs.baSumpahNotarisContainer?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                                   return;
                               }
                           }
                           if (selectedPekerjaan === 'Pengacara') {
                               if (!baSumpahName && !$refs.baSumpahInput?.files?.length) {
                                   $event.preventDefault();
-                                  baSumpahError = 'Berkas Berita Acara Sumpah wajib diunggah untuk pendaftar Pengacara.';
+                                  baSumpahError = 'Berkas Berita Acara Sumpah (PDF) wajib diunggah untuk pendaftar Pengacara.';
                                   $refs.baSumpahContainer?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                                   return;
                               }
                               if (!idCardPengacaraName && !$refs.idCardPengacaraInput?.files?.length) {
                                   $event.preventDefault();
-                                  idCardPengacaraError = 'Berkas ID Card Pengacara wajib diunggah untuk pendaftar Pengacara.';
+                                  idCardPengacaraError = 'Berkas ID Card Pengacara (PDF) wajib diunggah untuk pendaftar Pengacara.';
                                   $refs.idCardPengacaraContainer?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                                   return;
                               }
@@ -171,12 +193,13 @@
                             <!-- NIK (Nomor Induk Kependudukan) -->
                             <div>
                                 <label for="nik" class="block text-xs font-semibold text-gray-700 mb-1">
-                                    NIK (Nomor Induk Kependudukan)
+                                    NIK (Nomor Induk Kependudukan) <span class="text-red-500">*</span>
                                 </label>
                                 <input id="nik" 
                                        name="nik" 
                                        type="text" 
                                        maxlength="16"
+                                       required
                                        value="{{ old('nik') }}" 
                                        placeholder="16 digit NIK pada KTP"
                                        class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0066d6]/20 focus:border-[#0066d6] transition @error('nik') border-red-500 @enderror" />
@@ -206,11 +229,12 @@
                             <!-- Nomor WhatsApp/HP -->
                             <div>
                                 <label for="phone" class="block text-xs font-semibold text-gray-700 mb-1">
-                                    Nomor WhatsApp / HP
+                                    Nomor WhatsApp / HP <span class="text-red-500">*</span>
                                 </label>
                                 <input id="phone" 
                                        name="phone" 
                                        type="tel" 
+                                       required
                                        value="{{ old('phone') }}" 
                                        placeholder="0812 xxxx xxxx"
                                        class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0066d6]/20 focus:border-[#0066d6] transition @error('phone') border-red-500 @enderror" />
@@ -263,7 +287,7 @@
                                         <svg class="w-4 h-4 text-[#0066d6] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                                         </svg>
-                                        <span class="truncate">Wajib unggah <strong>SK Notaris</strong> &amp; <strong>SK PPAT</strong></span>
+                                        <span class="truncate">Wajib unggah <strong>SK Notaris</strong> &amp; <strong>BA Sumpah Notaris</strong> (PDF)</span>
                                     </div>
 
                                     <!-- Badge Info Pengacara -->
@@ -273,7 +297,7 @@
                                         <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                                         </svg>
-                                        <span class="truncate">Wajib unggah <strong>BA Sumpah PT</strong> &amp; <strong>ID Card</strong></span>
+                                        <span class="truncate">Wajib unggah <strong>BA Sumpah PT</strong> &amp; <strong>ID Card</strong> (PDF)</span>
                                     </div>
 
                                     <!-- Badge Info Perorangan -->
@@ -325,8 +349,8 @@
                                     </svg>
                                 </div>
                                 <div>
-                                    <h4 class="text-xs sm:text-sm font-bold text-[#0c2a55]">Kelengkapan Dokumen Notaris &amp; PPAT</h4>
-                                    <p class="text-[11px] text-gray-500">Wajib melampirkan SK Notaris, SK PPAT, dan Alamat Kantor untuk verifikasi legalitas akun.</p>
+                                    <h4 class="text-xs sm:text-sm font-bold text-[#0c2a55]">Kelengkapan Dokumen Notaris</h4>
+                                    <p class="text-[11px] text-gray-500">Wajib melampirkan SK Notaris, BA Sumpah Notaris (PDF), dan Alamat Kantor untuk verifikasi legalitas akun.</p>
                                 </div>
                             </div>
 
@@ -354,22 +378,9 @@
                                                x-ref="skNotarisInput"
                                                name="sk_notaris" 
                                                type="file" 
-                                               accept=".pdf,.jpg,.jpeg,.png"
-                                               @change="
-                                                   skNotarisError = '';
-                                                   const file = $event.target.files[0];
-                                                   if (file) {
-                                                       if (file.size > 25 * 1024 * 1024) {
-                                                            skNotarisError = 'Ukuran berkas (' + (file.size / (1024 * 1024)).toFixed(1) + ' MB) melebihi batas maksimal 25 MB.';
-                                                            $event.target.value = '';
-                                                            skNotarisName = '';
-                                                            return;
-                                                       }
-                                                       skNotarisName = file.name;
-                                                   } else {
-                                                       skNotarisName = '';
-                                                   }
-                                               "
+                                               accept=".pdf,application/pdf"
+                                               :disabled="selectedPekerjaan !== 'Notaris'"
+                                               @change="handlePdfSelect($event, 'skNotarisName', 'skNotarisError')"
                                                class="hidden" />
                                         <label for="sk_notaris" 
                                                class="flex flex-col items-center justify-center px-4 py-3.5 border-2 border-dashed border-blue-300/90 hover:border-[#0066d6] bg-white rounded-xl cursor-pointer transition group text-center hover:bg-blue-50/40 @error('sk_notaris') border-red-500 @enderror"
@@ -388,7 +399,7 @@
                                                 </svg>
                                                 <span x-text="skNotarisName"></span>
                                             </div>
-                                            <span class="text-[10px] text-gray-400 mt-1">Format PDF, JPG, PNG (Maks. 25MB)</span>
+                                            <span class="text-[10px] text-gray-400 mt-1">Wajib format PDF (Maks. 25MB)</span>
                                         </label>
                                     </div>
                                     <p x-show="skNotarisError" x-text="skNotarisError" class="mt-1 text-xs text-red-600 font-medium" x-cloak></p>
@@ -397,55 +408,42 @@
                                     @enderror
                                 </div>
 
-                                <!-- Upload SK PPAT -->
+                                <!-- Upload BA Sumpah Notaris -->
                                 <div>
-                                    <label for="sk_ppat" class="block text-xs font-semibold text-gray-700 mb-1">
-                                        Upload Berkas SK PPAT <span class="text-red-500">*</span>
+                                    <label for="ba_sumpah_notaris" class="block text-xs font-semibold text-gray-700 mb-1">
+                                        Upload Berkas BA Sumpah Notaris <span class="text-red-500">*</span>
                                     </label>
-                                    <div class="relative" x-ref="skPpatContainer">
-                                        <input id="sk_ppat" 
-                                               x-ref="skPpatInput"
-                                               name="sk_ppat" 
+                                    <div class="relative" x-ref="baSumpahNotarisContainer">
+                                        <input id="ba_sumpah_notaris" 
+                                               x-ref="baSumpahNotarisInput"
+                                               name="ba_sumpah_notaris" 
                                                type="file" 
-                                               accept=".pdf,.jpg,.jpeg,.png"
-                                               @change="
-                                                   skPpatError = '';
-                                                   const file = $event.target.files[0];
-                                                   if (file) {
-                                                       if (file.size > 25 * 1024 * 1024) {
-                                                            skPpatError = 'Ukuran berkas (' + (file.size / (1024 * 1024)).toFixed(1) + ' MB) melebihi batas maksimal 25 MB.';
-                                                            $event.target.value = '';
-                                                            skPpatName = '';
-                                                            return;
-                                                       }
-                                                       skPpatName = file.name;
-                                                   } else {
-                                                       skPpatName = '';
-                                                   }
-                                               "
+                                               accept=".pdf,application/pdf"
+                                               :disabled="selectedPekerjaan !== 'Notaris'"
+                                               @change="handlePdfSelect($event, 'baSumpahNotarisName', 'baSumpahNotarisError')"
                                                class="hidden" />
-                                        <label for="sk_ppat" 
-                                               class="flex flex-col items-center justify-center px-4 py-3.5 border-2 border-dashed border-blue-300/90 hover:border-[#0066d6] bg-white rounded-xl cursor-pointer transition group text-center hover:bg-blue-50/40 @error('sk_ppat') border-red-500 @enderror"
-                                               :class="{ '!border-red-500 bg-red-50/20': skPpatError }">
+                                        <label for="ba_sumpah_notaris" 
+                                               class="flex flex-col items-center justify-center px-4 py-3.5 border-2 border-dashed border-blue-300/90 hover:border-[#0066d6] bg-white rounded-xl cursor-pointer transition group text-center hover:bg-blue-50/40 @error('ba_sumpah_notaris') border-red-500 @enderror"
+                                               :class="{ '!border-red-500 bg-red-50/20': baSumpahNotarisError }">
                                             <div class="w-8 h-8 rounded-full bg-blue-100 text-[#0066d6] flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                                                 </svg>
                                             </div>
-                                            <span x-show="!skPpatName" class="text-xs font-medium text-gray-700 group-hover:text-[#0066d6]">
-                                                Upload File SK PPAT
+                                            <span x-show="!baSumpahNotarisName" class="text-xs font-medium text-gray-700 group-hover:text-[#0066d6]">
+                                                Upload File BA Sumpah Notaris
                                             </span>
-                                            <div x-show="skPpatName" class="text-xs font-bold text-[#0066d6] break-all px-2 flex items-center gap-1.5">
+                                            <div x-show="baSumpahNotarisName" class="text-xs font-bold text-[#0066d6] break-all px-2 flex items-center gap-1.5">
                                                 <svg class="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                                                 </svg>
-                                                <span x-text="skPpatName"></span>
+                                                <span x-text="baSumpahNotarisName"></span>
                                             </div>
-                                            <span class="text-[10px] text-gray-400 mt-1">Format PDF, JPG, PNG (Maks. 25MB)</span>
+                                            <span class="text-[10px] text-gray-400 mt-1">Wajib format PDF (Maks. 25MB)</span>
                                         </label>
                                     </div>
-                                    <p x-show="skPpatError" x-text="skPpatError" class="mt-1 text-xs text-red-600 font-medium" x-cloak></p>
-                                    @error('sk_ppat')
+                                    <p x-show="baSumpahNotarisError" x-text="baSumpahNotarisError" class="mt-1 text-xs text-red-600 font-medium" x-cloak></p>
+                                    @error('ba_sumpah_notaris')
                                         <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
                                     @enderror
                                 </div>
@@ -482,7 +480,7 @@
                                 </div>
                                 <div>
                                     <h4 class="text-xs sm:text-sm font-bold text-indigo-950">Kelengkapan Dokumen Pengacara / Advokat</h4>
-                                    <p class="text-[11px] text-gray-500">Wajib melampirkan Berita Acara Sumpah PT dan ID Card Pengacara untuk verifikasi legalitas akun.</p>
+                                    <p class="text-[11px] text-gray-500">Wajib melampirkan Berita Acara Sumpah PT, ID Card Pengacara (PDF), dan Alamat Kantor untuk verifikasi legalitas akun.</p>
                                 </div>
                             </div>
 
@@ -510,22 +508,9 @@
                                                x-ref="baSumpahInput"
                                                name="berita_acara_sumpah" 
                                                type="file" 
-                                               accept=".pdf,.jpg,.jpeg,.png"
-                                               @change="
-                                                   baSumpahError = '';
-                                                   const file = $event.target.files[0];
-                                                   if (file) {
-                                                       if (file.size > 25 * 1024 * 1024) {
-                                                           baSumpahError = 'Ukuran berkas (' + (file.size / (1024 * 1024)).toFixed(1) + ' MB) melebihi batas maksimal 25 MB.';
-                                                           $event.target.value = '';
-                                                           baSumpahName = '';
-                                                           return;
-                                                       }
-                                                       baSumpahName = file.name;
-                                                   } else {
-                                                       baSumpahName = '';
-                                                   }
-                                               "
+                                               accept=".pdf,application/pdf"
+                                               :disabled="selectedPekerjaan !== 'Pengacara'"
+                                               @change="handlePdfSelect($event, 'baSumpahName', 'baSumpahError')"
                                                class="hidden" />
                                         <label for="berita_acara_sumpah" 
                                                class="flex flex-col items-center justify-center px-4 py-3.5 border-2 border-dashed border-indigo-300/90 hover:border-indigo-600 bg-white rounded-xl cursor-pointer transition group text-center hover:bg-indigo-50/40 @error('berita_acara_sumpah') border-red-500 @enderror"
@@ -544,7 +529,7 @@
                                                 </svg>
                                                 <span x-text="baSumpahName"></span>
                                             </div>
-                                            <span class="text-[10px] text-gray-400 mt-1">Format PDF, JPG, PNG (Maks. 25MB)</span>
+                                            <span class="text-[10px] text-gray-400 mt-1">Wajib format PDF (Maks. 25MB)</span>
                                         </label>
                                     </div>
                                     <p x-show="baSumpahError" x-text="baSumpahError" class="mt-1 text-xs text-red-600 font-medium" x-cloak></p>
@@ -563,22 +548,9 @@
                                                x-ref="idCardPengacaraInput"
                                                name="id_card_pengacara" 
                                                type="file" 
-                                               accept=".pdf,.jpg,.jpeg,.png"
-                                               @change="
-                                                   idCardPengacaraError = '';
-                                                   const file = $event.target.files[0];
-                                                   if (file) {
-                                                       if (file.size > 25 * 1024 * 1024) {
-                                                           idCardPengacaraError = 'Ukuran berkas (' + (file.size / (1024 * 1024)).toFixed(1) + ' MB) melebihi batas maksimal 25 MB.';
-                                                           $event.target.value = '';
-                                                           idCardPengacaraName = '';
-                                                           return;
-                                                       }
-                                                       idCardPengacaraName = file.name;
-                                                   } else {
-                                                       idCardPengacaraName = '';
-                                                   }
-                                               "
+                                               accept=".pdf,application/pdf"
+                                               :disabled="selectedPekerjaan !== 'Pengacara'"
+                                               @change="handlePdfSelect($event, 'idCardPengacaraName', 'idCardPengacaraError')"
                                                class="hidden" />
                                         <label for="id_card_pengacara" 
                                                class="flex flex-col items-center justify-center px-4 py-3.5 border-2 border-dashed border-indigo-300/90 hover:border-indigo-600 bg-white rounded-xl cursor-pointer transition group text-center hover:bg-indigo-50/40 @error('id_card_pengacara') border-red-500 @enderror"
@@ -597,7 +569,7 @@
                                                 </svg>
                                                 <span x-text="idCardPengacaraName"></span>
                                             </div>
-                                            <span class="text-[10px] text-gray-400 mt-1">Format PDF, JPG, PNG (Maks. 25MB)</span>
+                                            <span class="text-[10px] text-gray-400 mt-1">Wajib format PDF (Maks. 25MB)</span>
                                         </label>
                                     </div>
                                     <p x-show="idCardPengacaraError" x-text="idCardPengacaraError" class="mt-1 text-xs text-red-600 font-medium" x-cloak></p>
@@ -610,14 +582,18 @@
                             <!-- Alamat Kantor Pengacara / Law Firm -->
                             <div>
                                 <label for="alamat_kantor_pengacara" class="block text-xs font-semibold text-gray-700 mb-1">
-                                    Alamat Kantor Pengacara / Law Firm <span class="text-gray-400 font-normal">(Opsional)</span>
+                                    Alamat Kantor Pengacara / Law Firm <span class="text-red-500">*</span>
                                 </label>
                                 <textarea id="alamat_kantor_pengacara" 
                                           name="alamat_kantor" 
                                           rows="2" 
                                           :disabled="selectedPekerjaan !== 'Pengacara'"
+                                          :required="selectedPekerjaan === 'Pengacara'"
                                           placeholder="Alamat kantor pengacara / firma hukum (Jalan, Nomor, Kota/Kabupaten)"
-                                          class="w-full px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition resize-y">{{ old('alamat_kantor') }}</textarea>
+                                          class="w-full px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition resize-y @error('alamat_kantor') border-red-500 @enderror">{{ old('alamat_kantor') }}</textarea>
+                                @error('alamat_kantor')
+                                    <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
+                                @enderror
                             </div>
                         </div>
                     </div>
@@ -635,11 +611,12 @@
                             <!-- Alamat Lengkap Sesuai KTP -->
                             <div>
                                 <label for="alamat_ktp" class="block text-xs font-semibold text-gray-700 mb-1">
-                                    Alamat Lengkap (Sesuai KTP)
+                                    Alamat Lengkap (Sesuai KTP) <span class="text-red-500">*</span>
                                 </label>
                                 <textarea id="alamat_ktp" 
                                           name="alamat_ktp" 
                                           rows="2" 
+                                          required
                                           x-model="alamatKtp"
                                           @input="syncDomisili()"
                                           placeholder="Jalan, RT/RW, Kelurahan, Kecamatan, Kota/Kabupaten, Provinsi"
@@ -653,7 +630,7 @@
                             <div>
                                 <div class="flex items-center justify-between mb-1">
                                     <label for="alamat_domisili" class="block text-xs font-semibold text-gray-700">
-                                        Alamat Domisili
+                                        Alamat Domisili <span class="text-red-500">*</span>
                                     </label>
                                     <label class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-blue-50 hover:bg-blue-100/80 border border-blue-200/70 cursor-pointer transition select-none">
                                         <input type="checkbox" 
@@ -669,6 +646,7 @@
                                 <textarea id="alamat_domisili" 
                                           name="alamat_domisili" 
                                           rows="2" 
+                                          required
                                           x-model="alamatDomisili"
                                           :readonly="domisiliSamaKtp"
                                           :class="domisiliSamaKtp ? 'bg-gray-100/90 text-gray-600 cursor-not-allowed border-gray-200' : 'bg-white text-gray-800 border-gray-300'"
@@ -774,12 +752,16 @@
                         <input id="terms" 
                                name="terms" 
                                type="checkbox" 
+                               value="1"
                                required 
                                class="w-4 h-4 mt-0.5 rounded border-gray-300 text-[#0066d6] focus:ring-[#0066d6] focus:ring-offset-0 cursor-pointer transition">
                         <label for="terms" class="text-xs sm:text-[13px] text-gray-600 leading-relaxed cursor-pointer select-none">
-                            Saya menyatakan data yang saya masukkan adalah benar dan setuju dengan <a href="#" class="font-semibold text-[#0066d6] hover:underline">Syarat & Ketentuan</a> serta <a href="#" class="font-semibold text-[#0066d6] hover:underline">Kebijakan Privasi</a> yang berlaku.
+                            Saya menyatakan data yang saya masukkan adalah benar dan setuju dengan <a href="#" class="font-semibold text-[#0066d6] hover:underline">Syarat &amp; Ketentuan</a> serta <a href="#" class="font-semibold text-[#0066d6] hover:underline">Kebijakan Privasi</a> yang berlaku. <span class="text-red-500">*</span>
                         </label>
                     </div>
+                    @error('terms')
+                        <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
+                    @enderror
 
                     <!-- Submit Button -->
                     <div class="pt-2">

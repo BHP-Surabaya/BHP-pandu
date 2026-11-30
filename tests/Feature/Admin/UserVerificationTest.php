@@ -178,7 +178,7 @@ class UserVerificationTest extends TestCase
         $response->assertOk();
         $response->assertSee($notaris->name);
         $response->assertSee('SK Notaris');
-        $response->assertSee('SK PPAT');
+        $response->assertSee('BA Sumpah Notaris');
     }
 
     public function test_master_admin_can_approve_notaris_account(): void

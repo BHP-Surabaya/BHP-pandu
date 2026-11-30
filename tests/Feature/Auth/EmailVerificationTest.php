@@ -35,8 +35,12 @@ class EmailVerificationTest extends TestCase
             'email' => 'pemohon.baru@example.com',
             'nik' => '3578012345678901',
             'phone' => '081234567890',
+            'pekerjaan_select' => 'Perorangan',
+            'alamat_ktp' => 'Jl. Pemuda No. 1, Surabaya',
+            'alamat_domisili' => 'Jl. Pemuda No. 1, Surabaya',
             'password' => 'password123',
             'password_confirmation' => 'password123',
+            'terms' => '1',
         ]);
 
         $response->assertRedirect(route('login'));

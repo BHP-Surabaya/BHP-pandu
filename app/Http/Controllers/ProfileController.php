@@ -48,6 +48,15 @@ class ProfileController extends Controller
             $validated['sk_notaris'] = $request->file('sk_notaris')->store('sk_notaris', 'public');
         }
 
+        if ($request->hasFile('ba_sumpah_notaris')) {
+            if ($request->user()->berita_acara_sumpah) {
+                Storage::disk('local')->delete($request->user()->berita_acara_sumpah);
+                Storage::disk('public')->delete($request->user()->berita_acara_sumpah);
+            }
+            $validated['berita_acara_sumpah'] = $request->file('ba_sumpah_notaris')->store('berita_acara_sumpah', 'local');
+            unset($validated['ba_sumpah_notaris']);
+        }
+
         if ($request->hasFile('sk_ppat')) {
             if ($request->user()->sk_ppat) {
                 Storage::disk('public')->delete($request->user()->sk_ppat);
