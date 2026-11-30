@@ -6,9 +6,11 @@ use App\Models\AhliWaris;
 use App\Models\Pasangan;
 use App\Models\Permohonan;
 use App\Models\Pewasiat;
+use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -343,5 +345,54 @@ class PermohonanWasiatController extends Controller
 
         return redirect()->route('permohonan.index')
             ->with('status', 'Pengajuan Wasiat Tertutup berhasil dikirim! Silakan pantau status verifikasi berkas Anda.');
+    }
+
+    /**
+     * Upload or replace payment proof photo/PDF for a permohonan (both paid and unpaid).
+     */
+    public function uploadBuktiBayar(Request $request, Permohonan $permohonan): RedirectResponse
+    {
+        abort_unless($permohonan->user_id === auth()->id(), 403);
+
+        $request->validate([
+            'bukti_bayar' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ], [
+            'bukti_bayar.required' => 'Foto atau berkas bukti bayar wajib dipilih.',
+            'bukti_bayar.file' => 'Bukti bayar harus berupa file yang valid.',
+            'bukti_bayar.mimes' => 'Format bukti bayar harus berupa foto (JPG, JPEG, PNG) atau PDF.',
+            'bukti_bayar.max' => 'Ukuran file bukti bayar maksimal 5MB.',
+        ]);
+
+        $filePath = $request->file('bukti_bayar')->store("vouchers/{$permohonan->id}", 'local');
+
+        $voucher = $permohonan->voucher;
+
+        if ($voucher) {
+            if (! empty($voucher->file_voucher)) {
+                Storage::disk('local')->delete($voucher->file_voucher);
+            }
+
+            $voucher->update([
+                'file_voucher' => $filePath,
+            ]);
+        } else {
+            $voucher = $permohonan->voucher()->create([
+                'nomor_voucher' => 'PENDING-'.$permohonan->id.'-'.strtoupper(bin2hex(random_bytes(3))),
+                'status_pembayaran' => 'belum_bayar',
+                'file_voucher' => $filePath,
+            ]);
+        }
+
+        $user = $request->user();
+        AuditLogger::log(
+            action: 'upload_bukti_bayar',
+            permohonan: $permohonan,
+            description: "Pemohon {$user->name} mengunggah foto bukti bayar untuk permohonan {$permohonan->nomor_permohonan}.",
+            resource: $voucher,
+            details: ['file_voucher' => $filePath, 'status_pembayaran' => $voucher->status_pembayaran]
+        );
+
+        return redirect()->route('permohonan.index')
+            ->with('status', "Foto bukti bayar untuk permohonan {$permohonan->nomor_permohonan} berhasil diunggah.");
     }
 }

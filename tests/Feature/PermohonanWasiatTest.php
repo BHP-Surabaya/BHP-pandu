@@ -547,7 +547,88 @@ class PermohonanWasiatTest extends TestCase
         $response->assertOk();
         $response->assertSee('Verifikasi PNBP');
         $response->assertSee('Verifikasi Berkas');
+        $response->assertSee('Upload Bukti Bayar');
+        $response->assertDontSee('Tahap 2');
+        $response->assertDontSee('Tahap 3');
+        $response->assertDontSee('Tahap 4');
         $response->assertDontSee('Verifikasi Lanjutan & Penjadwalan');
         $response->assertDontSee('Sidang & Berita Acara');
+    }
+
+    public function test_pemohon_can_upload_bukti_bayar_for_both_unpaid_and_paid_permohonan(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->notaris()->create();
+
+        // 1. Unpaid permohonan without voucher yet
+        $unpaid = Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-BUKTI-001',
+            'status' => 'draft',
+        ]);
+
+        $photo1 = UploadedFile::fake()->image('bukti-belum-bayar.jpg');
+
+        $this->actingAs($user)
+            ->post(route('permohonan.bukti-bayar', $unpaid->id), [
+                'bukti_bayar' => $photo1,
+            ])
+            ->assertRedirect(route('permohonan.index'));
+
+        $unpaid->refresh();
+        $this->assertNotNull($unpaid->voucher);
+        $this->assertSame('belum_bayar', $unpaid->voucher->status_pembayaran);
+        $this->assertNotNull($unpaid->voucher->file_voucher);
+        Storage::disk('local')->assertExists($unpaid->voucher->file_voucher);
+
+        // 2. Paid permohonan (lunas) can also upload/replace payment proof photo
+        $paid = Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-BUKTI-002',
+            'status' => 'proses_muda',
+        ]);
+        $paid->voucher()->create([
+            'nomor_voucher' => 'AHU-LUNAS-002',
+            'status_pembayaran' => 'lunas',
+        ]);
+
+        $photo2 = UploadedFile::fake()->image('bukti-lunas.png');
+
+        $this->actingAs($user)
+            ->post(route('permohonan.bukti-bayar', $paid->id), [
+                'bukti_bayar' => $photo2,
+            ])
+            ->assertRedirect(route('permohonan.index'));
+
+        $paid->refresh();
+        $this->assertSame('lunas', $paid->voucher->status_pembayaran);
+        $this->assertNotNull($paid->voucher->file_voucher);
+        Storage::disk('local')->assertExists($paid->voucher->file_voucher);
+
+        $this->actingAs($user)
+            ->get(route('permohonan.index'))
+            ->assertOk()
+            ->assertSee('Lihat Bukti')
+            ->assertSee('Ganti Bukti');
+    }
+
+    public function test_other_user_cannot_upload_bukti_bayar_to_someone_elses_permohonan(): void
+    {
+        Storage::fake('local');
+
+        $owner = User::factory()->notaris()->create();
+        $other = User::factory()->notaris()->create();
+        $permohonan = Permohonan::create([
+            'user_id' => $owner->id,
+            'nomor_permohonan' => 'WST-BUKTI-403',
+            'status' => 'menunggu_verifikasi',
+        ]);
+
+        $this->actingAs($other)
+            ->post(route('permohonan.bukti-bayar', $permohonan->id), [
+                'bukti_bayar' => UploadedFile::fake()->image('bukti.jpg'),
+            ])
+            ->assertForbidden();
     }
 }
