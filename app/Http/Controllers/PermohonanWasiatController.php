@@ -19,7 +19,7 @@ class PermohonanWasiatController extends Controller
      */
     public function index(): View
     {
-        $permohonans = Permohonan::with(['pewasiat'])
+        $permohonans = Permohonan::with(['pewasiat', 'voucher'])
             ->where('user_id', auth()->id())
             ->latest()
             ->paginate(10);

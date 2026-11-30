@@ -93,39 +93,21 @@
                                         {{ $p->pewasiat?->nama_lengkap ?? '-' }}
                                     </td>
                                     <td class="px-6 py-4">
-                                        @if ($p->status === 'draft')
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                                Draft
-                                            </span>
-                                        @elseif ($p->status === 'menunggu_verifikasi')
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                                                Menunggu Verifikasi
-                                            </span>
-                                        @elseif ($p->status === 'revisi')
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                                Perlu Revisi
-                                            </span>
-                                        @elseif ($p->status === 'disetujui_pertama')
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                                                Verifikasi Berkas Disetujui
-                                            </span>
-                                        @elseif ($p->status === 'proses_muda')
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                                                Verifikasi Lanjutan & Penjadwalan
-                                            </span>
-                                        @elseif ($p->status === 'proses_madya')
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-cyan-50 text-cyan-700 border border-cyan-200">
-                                                Sidang & Berita Acara
-                                            </span>
-                                        @elseif ($p->status === 'selesai')
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                Selesai
-                                            </span>
-                                        @else
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700">
-                                                {{ $p->status_label }}
-                                            </span>
-                                        @endif
+                                        @php
+                                            $pemohonStatus = $p->pemohon_status_label;
+                                            $badgeClasses = match ($pemohonStatus) {
+                                                'Draft' => 'bg-amber-50 text-amber-700 border border-amber-200',
+                                                'Verifikasi PNBP' => 'bg-blue-50 text-blue-700 border border-blue-200',
+                                                'Verifikasi Berkas' => 'bg-indigo-50 text-indigo-700 border border-indigo-200',
+                                                'Perlu Revisi' => 'bg-rose-50 text-rose-700 border border-rose-200',
+                                                'Ditolak' => 'bg-red-50 text-red-700 border border-red-200',
+                                                'Selesai' => 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+                                                default => 'bg-gray-100 text-gray-700',
+                                            };
+                                        @endphp
+                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold {{ $badgeClasses }}">
+                                            {{ $pemohonStatus }}
+                                        </span>
                                     </td>
                                     <td class="px-6 py-4 text-gray-500">
                                         {{ $p->created_at->format('d M Y, H:i') }}

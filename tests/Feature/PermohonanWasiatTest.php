@@ -503,4 +503,51 @@ class PermohonanWasiatTest extends TestCase
             'status' => 'menunggu_verifikasi',
         ]);
     }
+
+    public function test_permohonan_index_shows_verifikasi_pnbp_at_bendahara_and_verifikasi_berkas_from_kasi_to_madya(): void
+    {
+        $user = User::factory()->notaris()->create();
+
+        // 1. At Bendahara stage (unpaid voucher)
+        $atBendahara = Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-STATUS-PNBP',
+            'status' => 'menunggu_verifikasi',
+        ]);
+        $atBendahara->voucher()->create([
+            'nomor_voucher' => 'AHU-TEST-001',
+            'status_pembayaran' => 'belum_bayar',
+        ]);
+
+        // 2. Paid PNBP at KASI / Pertama / Muda / Madya stages
+        $atKasi = Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-STATUS-KASI',
+            'status' => 'menunggu_verifikasi',
+        ]);
+        $atKasi->voucher()->create([
+            'nomor_voucher' => 'AHU-TEST-002',
+            'status_pembayaran' => 'lunas',
+        ]);
+
+        Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-STATUS-MUDA',
+            'status' => 'proses_muda',
+        ]);
+
+        Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-STATUS-MADYA',
+            'status' => 'proses_madya',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('permohonan.index'));
+
+        $response->assertOk();
+        $response->assertSee('Verifikasi PNBP');
+        $response->assertSee('Verifikasi Berkas');
+        $response->assertDontSee('Verifikasi Lanjutan & Penjadwalan');
+        $response->assertDontSee('Sidang & Berita Acara');
+    }
 }
