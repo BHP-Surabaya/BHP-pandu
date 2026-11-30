@@ -109,12 +109,19 @@
         </div>
     </div>
 
-    <script src="{{ asset('js/qrcode-svg.js') }}"></script>
+    <script src="{{ asset('js/qrcode-svg.js') }}?v={{ filemtime(public_path('js/qrcode-svg.js')) }}"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            if (window.renderQrCodeSvg) {
-                window.renderQrCodeSvg(document.getElementById('two-factor-setup-qr'), @js($qrUri), 176);
+        (function renderSetupQr() {
+            var run = function () {
+                if (window.renderQrCodeSvg) {
+                    window.renderQrCodeSvg(document.getElementById('two-factor-setup-qr'), @js($qrUri), 176);
+                }
+            };
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', run);
+            } else {
+                run();
             }
-        });
+        })();
     </script>
 </x-guest-layout>

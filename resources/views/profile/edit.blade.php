@@ -1272,14 +1272,21 @@
         </form>
     </x-modal>
 
-    <script src="{{ asset('js/qrcode-svg.js') }}"></script>
+    <script src="{{ asset('js/qrcode-svg.js') }}?v={{ filemtime(public_path('js/qrcode-svg.js')) }}"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            var qrEl = document.getElementById('profile-two-factor-qr');
-            if (qrEl && window.renderQrCodeSvg) {
-                window.renderQrCodeSvg(qrEl, @js($twoFactorQrUri), 160);
+        (function renderProfileQr() {
+            var run = function () {
+                var qrEl = document.getElementById('profile-two-factor-qr');
+                if (qrEl && window.renderQrCodeSvg) {
+                    window.renderQrCodeSvg(qrEl, @js($twoFactorQrUri), 160);
+                }
+            };
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', run);
+            } else {
+                run();
             }
-        });
+        })();
     </script>
 
 </x-portal-layout>
