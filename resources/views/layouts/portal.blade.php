@@ -465,7 +465,7 @@
                 <footer class="mt-auto border-t border-gray-200/80 bg-white px-4 sm:px-8 py-5">
                     <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] sm:text-xs text-gray-500">
                         <div>
-                            &copy; 2024 Balai Harta Peninggalan - Direktorat Jenderal Administrasi Hukum Umum, Kemenkumham RI
+                            &copy; 2026 Balai Harta Peninggalan - Direktorat Jenderal Administrasi Hukum Umum, Kemenkum RI
                         </div>
                         <div class="flex items-center gap-6 font-medium">
                             <a href="#" class="hover:text-gray-800 transition">Syarat &amp; Ketentuan</a>

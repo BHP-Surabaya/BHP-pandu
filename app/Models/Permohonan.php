@@ -72,6 +72,34 @@ class Permohonan extends Model
     }
 
     /**
+     * Get simplified status label shown to the pemohon.
+     */
+    public function getPemohonStatusLabelAttribute(): string
+    {
+        return match ($this->status) {
+            'draft' => 'Draft',
+            'revisi' => 'Perlu Revisi',
+            'ditolak' => 'Ditolak',
+            'selesai' => 'Selesai',
+            'menunggu_verifikasi' => $this->isMenungguVerifikasiPnbp() ? 'Verifikasi PNBP' : 'Verifikasi Berkas',
+            'disetujui_pertama', 'menunggu_disposisi', 'proses_muda', 'proses_madya' => 'Verifikasi Berkas',
+            default => $this->status_label,
+        };
+    }
+
+    /**
+     * Determine whether this permohonan is currently awaiting Bendahara PNBP verification.
+     */
+    public function isMenungguVerifikasiPnbp(): bool
+    {
+        if ($this->status !== 'menunggu_verifikasi' || $this->disposisi_pic !== null) {
+            return false;
+        }
+
+        return $this->voucher?->status_pembayaran !== 'lunas';
+    }
+
+    /**
      * Get human label for jenis layanan.
      */
     public function getJenisLayananLabelAttribute(): string

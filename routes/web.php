@@ -160,6 +160,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/permohonan/{permohonan}/tahap-3', [PermohonanWasiatController::class, 'storeTahap3'])->name('permohonan.tahap3.store');
     Route::get('/permohonan/{permohonan}/tahap-4', [PermohonanWasiatController::class, 'tahap4'])->name('permohonan.tahap4');
     Route::post('/permohonan/{permohonan}/tahap-4', [PermohonanWasiatController::class, 'storeTahap4'])->name('permohonan.tahap4.store');
+    Route::post('/permohonan/{permohonan}/bukti-bayar', [PermohonanWasiatController::class, 'uploadBuktiBayar'])->name('permohonan.bukti-bayar');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
