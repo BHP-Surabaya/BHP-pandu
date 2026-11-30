@@ -49,7 +49,7 @@ class TwoFactorSetupController extends Controller
         return view('auth.two-factor-setup', [
             'user' => $user,
             'secret' => $secret,
-            'qrUri' => $qrUri,
+            'qrSvg' => $this->authenticator->renderQrCodeSvg($qrUri, 200),
         ]);
     }
 

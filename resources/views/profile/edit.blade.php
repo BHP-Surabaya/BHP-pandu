@@ -911,7 +911,9 @@
 
                         <div class="flex flex-col sm:flex-row items-center gap-5 bg-gray-50 border border-gray-200 rounded-xl p-4">
                             <div class="bg-white p-2.5 rounded-xl border border-gray-200 shadow-xs shrink-0">
-                                <div id="profile-two-factor-qr" class="w-40 h-40 flex items-center justify-center"></div>
+                                <div class="w-44 h-44 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">
+                                    {!! $twoFactorQrSvg !!}
+                                </div>
                             </div>
                             <div class="space-y-2.5 w-full">
                                 <p class="text-xs font-semibold text-gray-700">Kode Rahasia Manual:</p>
@@ -970,7 +972,9 @@
                         <div x-show="showReset2fa" x-cloak class="space-y-4 pt-2 border-t border-gray-100">
                             <div class="flex flex-col sm:flex-row items-center gap-5 bg-gray-50 border border-gray-200 rounded-xl p-4">
                                 <div class="bg-white p-2.5 rounded-xl border border-gray-200 shadow-xs shrink-0">
-                                    <div id="profile-two-factor-qr" class="w-40 h-40 flex items-center justify-center"></div>
+                                    <div class="w-44 h-44 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">
+                                        {!! $twoFactorQrSvg !!}
+                                    </div>
                                 </div>
                                 <div class="space-y-2 w-full">
                                     <p class="text-xs font-semibold text-gray-700">Kode Rahasia Baru:</p>
@@ -1271,22 +1275,5 @@
             </div>
         </form>
     </x-modal>
-
-    <script src="{{ asset('js/qrcode-svg.js') }}?v={{ filemtime(public_path('js/qrcode-svg.js')) }}"></script>
-    <script>
-        (function renderProfileQr() {
-            var run = function () {
-                var qrEl = document.getElementById('profile-two-factor-qr');
-                if (qrEl && window.renderQrCodeSvg) {
-                    window.renderQrCodeSvg(qrEl, @js($twoFactorQrUri), 160);
-                }
-            };
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', run);
-            } else {
-                run();
-            }
-        })();
-    </script>
 
 </x-portal-layout>

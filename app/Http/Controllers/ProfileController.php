@@ -40,7 +40,7 @@ class ProfileController extends Controller
         return view('profile.edit', [
             'user' => $user,
             'twoFactorSecret' => $twoFactorSecret,
-            'twoFactorQrUri' => $twoFactorQrUri,
+            'twoFactorQrSvg' => $this->authenticator->renderQrCodeSvg($twoFactorQrUri, 180),
         ]);
     }
 

@@ -45,7 +45,9 @@
                     </ol>
 
                     <div class="flex flex-col items-center justify-center bg-white rounded-xl p-3 mx-auto w-fit shadow-md">
-                        <div id="two-factor-setup-qr" class="w-44 h-44 flex items-center justify-center"></div>
+                        <div class="w-48 h-48 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">
+                            {!! $qrSvg !!}
+                        </div>
                     </div>
 
                     <div>
@@ -108,20 +110,4 @@
             &copy; {{ date('Y') }} Balai Harta Peninggalan Surabaya
         </div>
     </div>
-
-    <script src="{{ asset('js/qrcode-svg.js') }}?v={{ filemtime(public_path('js/qrcode-svg.js')) }}"></script>
-    <script>
-        (function renderSetupQr() {
-            var run = function () {
-                if (window.renderQrCodeSvg) {
-                    window.renderQrCodeSvg(document.getElementById('two-factor-setup-qr'), @js($qrUri), 176);
-                }
-            };
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', run);
-            } else {
-                run();
-            }
-        })();
-    </script>
 </x-guest-layout>

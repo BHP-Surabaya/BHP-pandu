@@ -2,6 +2,10 @@
 
 namespace App\Services;
 
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use InvalidArgumentException;
 
 /**
@@ -51,6 +55,21 @@ class GoogleAuthenticatorService
             self::CODE_DIGITS,
             self::TIME_STEP_SECONDS
         );
+    }
+
+    /**
+     * Render an inline SVG QR code for the given otpauth:// URI using BaconQrCode.
+     */
+    public function renderQrCodeSvg(string $otpAuthUri, int $size = 200): string
+    {
+        $renderer = new ImageRenderer(
+            new RendererStyle($size, 2),
+            new SvgImageBackEnd
+        );
+
+        $svg = (new Writer($renderer))->writeString($otpAuthUri);
+
+        return trim((string) preg_replace('/^<\?xml[^>]+\?>\s*/', '', $svg));
     }
 
     /**

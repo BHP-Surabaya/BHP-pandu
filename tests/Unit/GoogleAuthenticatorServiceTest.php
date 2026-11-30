@@ -41,4 +41,14 @@ class GoogleAuthenticatorServiceTest extends TestCase
         $this->assertFalse($service->verifyCode($secret, '000000', 0, $timestamp));
         $this->assertFalse($service->verifyCode($secret, 'abc123', 1, $timestamp));
     }
+
+    public function test_it_renders_valid_svg_qr_code(): void
+    {
+        $service = new GoogleAuthenticatorService;
+        $uri = $service->getOtpAuthUri('BHP Inventaris', 'f.tsaqif2004@gmail.com', 'JBSWY3DPEHPK3PXP');
+        $svg = $service->renderQrCodeSvg($uri);
+
+        $this->assertStringStartsWith('<svg', $svg);
+        $this->assertStringContainsString('</svg>', $svg);
+    }
 }
