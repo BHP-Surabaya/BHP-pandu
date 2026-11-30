@@ -37,28 +37,6 @@
                     </div>
                 </div>
 
-                <!-- Center Highlights (Keeps sidebar vertically stable & attractive) -->
-                <div class="hidden lg:flex flex-col gap-2.5 w-full my-auto py-4 relative z-10 bg-white/5 border border-white/10 rounded-2xl p-4 text-xs">
-                    <div class="flex items-center gap-2.5 text-blue-100">
-                        <div class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
-                        </div>
-                        <span class="text-[11px] font-medium">Pendaftaran Wasiat Tertutup</span>
-                    </div>
-                    <div class="flex items-center gap-2.5 text-blue-100">
-                        <div class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
-                        </div>
-                        <span class="text-[11px] font-medium">Akun Notaris &amp; Pengacara</span>
-                    </div>
-                    <div class="flex items-center gap-2.5 text-blue-100">
-                        <div class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
-                        </div>
-                        <span class="text-[11px] font-medium">Layanan Perorangan Cepat</span>
-                    </div>
-                </div>
-
                 <!-- Bottom Footer Note -->
                 <div class="relative z-10 text-center mt-auto pt-2">
                     <p class="text-[11px] text-blue-200/70 font-medium">
