@@ -119,26 +119,26 @@
                 </div>
             @else
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs text-gray-700">
-                        <thead class="bg-[#f0f4f9] text-[#0c2a55] uppercase text-[11px] font-bold border-b border-blue-100">
+                    <table class="w-full text-center text-xs text-gray-700 border-collapse">
+                        <thead class="bg-[#f0f4f9] text-[#0c2a55] uppercase text-[11px] font-bold border-b border-blue-200/80">
                             <tr>
-                                <th class="px-5 py-3.5 whitespace-nowrap">No. Permohonan</th>
-                                <th class="px-5 py-3.5">Nama Pewasiat</th>
-                                <th class="px-5 py-3.5 whitespace-nowrap">Status</th>
-                                <th class="px-5 py-3.5 whitespace-nowrap">Tanggal Dibuat</th>
-                                <th class="px-5 py-3.5 text-right whitespace-nowrap">Aksi</th>
+                                <th class="px-5 py-3.5 text-center border-r border-blue-200/70 whitespace-nowrap">No. Permohonan</th>
+                                <th class="px-5 py-3.5 text-center border-r border-blue-200/70">Nama Pewasiat</th>
+                                <th class="px-5 py-3.5 text-center border-r border-blue-200/70 whitespace-nowrap">Status</th>
+                                <th class="px-5 py-3.5 text-center border-r border-blue-200/70 whitespace-nowrap">Tanggal Dibuat</th>
+                                <th class="px-5 py-3.5 text-center whitespace-nowrap">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-100">
+                        <tbody class="divide-y divide-gray-200/80">
                             @foreach ($permohonans as $p)
-                                <tr class="hover:bg-gray-50/80 transition">
-                                    <td class="px-5 py-4 font-mono font-semibold text-gray-900 whitespace-nowrap">
+                                <tr class="hover:bg-blue-50/30 transition">
+                                    <td class="px-5 py-4 text-center align-middle border-r border-gray-200/70 font-mono font-semibold text-gray-900 whitespace-nowrap">
                                         {{ $p->nomor_permohonan }}
                                     </td>
-                                    <td class="px-5 py-4 font-medium text-gray-800">
+                                    <td class="px-5 py-4 text-center align-middle border-r border-gray-200/70 font-medium text-gray-800">
                                         {{ $p->pewasiat?->nama_lengkap ?? '-' }}
                                     </td>
-                                    <td class="px-5 py-4 whitespace-nowrap">
+                                    <td class="px-5 py-4 text-center align-middle border-r border-gray-200/70 whitespace-nowrap">
                                         @php
                                             $pemohonStatus = $p->pemohon_status_label;
                                             [$badgeClasses, $dotClass] = match ($pemohonStatus) {
@@ -156,14 +156,14 @@
                                             <span>{{ $pemohonStatus }}</span>
                                         </span>
                                     </td>
-                                    <td class="px-5 py-4 text-gray-500 whitespace-nowrap">
+                                    <td class="px-5 py-4 text-center align-middle border-r border-gray-200/70 text-gray-500 whitespace-nowrap">
                                         {{ $p->created_at->format('d M Y, H:i') }}
                                     </td>
-                                    <td class="px-5 py-4 text-right whitespace-nowrap">
+                                    <td class="px-5 py-4 text-center align-middle whitespace-nowrap">
                                         @php
                                             $hasBuktiBayar = ! empty($p->voucher?->file_voucher);
                                         @endphp
-                                        <div class="inline-flex items-center justify-end gap-2">
+                                        <div class="inline-flex items-center justify-center gap-2">
                                             @if ($hasBuktiBayar)
                                                 <a href="{{ route('secure.voucher.show', $p->voucher->id) }}"
                                                    target="_blank"
@@ -191,9 +191,11 @@
                     </table>
                 </div>
 
-                <div class="p-4 border-t border-gray-100">
-                    {{ $permohonans->links() }}
-                </div>
+                @if ($permohonans->hasPages())
+                    <div class="p-4 border-t border-gray-100">
+                        {{ $permohonans->links() }}
+                    </div>
+                @endif
             @endif
         </div>
 
