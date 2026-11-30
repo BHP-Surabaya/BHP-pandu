@@ -284,36 +284,40 @@
                                 @endif
                             </div>
 
-                            <!-- Dokumen 2: SK PPAT -->
+                            <!-- Dokumen 2: BA Sumpah Notaris -->
+                            @php
+                                $notarisBaSumpahFile = $user->berita_acara_sumpah ?: $user->sk_ppat;
+                                $notarisBaSumpahType = $user->berita_acara_sumpah ? 'berita_acara_sumpah' : 'sk_ppat';
+                            @endphp
                             <div class="p-4 rounded-xl border border-blue-100 bg-blue-50/40 space-y-3">
                                 <div class="flex items-center justify-between">
                                     <div class="flex items-center gap-2">
                                         <div class="w-8 h-8 rounded-lg bg-[#0066d6] text-white flex items-center justify-center font-bold text-xs">
-                                            PPAT
+                                            BA
                                         </div>
                                         <div>
-                                            <h4 class="text-xs font-bold text-gray-900">SK PPAT</h4>
-                                            <p class="text-[10px] text-gray-500">SK Pejabat Pembuat Akta Tanah</p>
+                                            <h4 class="text-xs font-bold text-gray-900">BA Sumpah Notaris</h4>
+                                            <p class="text-[10px] text-gray-500">Berita Acara Pengambilan Sumpah Notaris</p>
                                         </div>
                                     </div>
-                                    @if ($user->sk_ppat)
+                                    @if ($notarisBaSumpahFile)
                                         <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Terlampir</span>
                                     @else
                                         <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800">Kosong</span>
                                     @endif
                                 </div>
 
-                                @if ($user->sk_ppat)
+                                @if ($notarisBaSumpahFile)
                                     <div class="pt-2">
-                                        <a href="{{ route('secure.user-dokumen.show', [$user->id, 'sk_ppat']) }}" 
+                                        <a href="{{ route('secure.user-dokumen.show', [$user->id, $notarisBaSumpahType]) }}" 
                                            target="_blank" 
                                            class="w-full py-2.5 px-3 rounded-lg bg-white border border-blue-200 hover:bg-blue-50 text-[#0066d6] font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
-                                            <span>Buka &amp; Periksa Dokumen PPAT</span>
+                                            <span>Buka &amp; Periksa Dokumen BA Sumpah</span>
                                         </a>
                                     </div>
                                 @else
-                                    <p class="text-xs text-gray-400 italic">Pendaftar belum mengunggah file SK PPAT.</p>
+                                    <p class="text-xs text-gray-400 italic">Pendaftar belum mengunggah file BA Sumpah Notaris.</p>
                                 @endif
                             </div>
                         </div>

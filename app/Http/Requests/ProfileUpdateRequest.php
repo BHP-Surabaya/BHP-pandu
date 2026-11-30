@@ -54,10 +54,11 @@ class ProfileUpdateRequest extends FormRequest
             'alamat_domisili' => ['nullable', 'string'],
             'foto_profil' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
             'hapus_foto_profil' => ['nullable', 'boolean'],
-            'sk_notaris' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:25600'],
-            'sk_ppat' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:25600'],
-            'berita_acara_sumpah' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:25600'],
-            'id_card_pengacara' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:25600'],
+            'sk_notaris' => ['nullable', 'file', 'mimes:pdf', 'max:25600'],
+            'ba_sumpah_notaris' => ['nullable', 'file', 'mimes:pdf', 'max:25600'],
+            'sk_ppat' => ['nullable', 'file', 'mimes:pdf', 'max:25600'],
+            'berita_acara_sumpah' => ['nullable', 'file', 'mimes:pdf', 'max:25600'],
+            'id_card_pengacara' => ['nullable', 'file', 'mimes:pdf', 'max:25600'],
         ];
     }
 

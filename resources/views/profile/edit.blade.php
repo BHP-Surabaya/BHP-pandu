@@ -484,8 +484,8 @@
                                 </svg>
                             </div>
                             <div>
-                                <h4 class="text-xs sm:text-sm font-bold text-[#0c2a55]">Kelengkapan Berkas SK Notaris &amp; SK PPAT</h4>
-                                <p class="text-[11px] text-gray-500">Legalitas profesi Notaris &amp; PPAT untuk verifikasi penerbitan akta dan layanan wasiat.</p>
+                                <h4 class="text-xs sm:text-sm font-bold text-[#0c2a55]">Kelengkapan Berkas SK Notaris &amp; BA Sumpah Notaris</h4>
+                                <p class="text-[11px] text-gray-500">Legalitas profesi Notaris untuk verifikasi penerbitan akta dan layanan wasiat.</p>
                             </div>
                         </div>
 
@@ -524,7 +524,7 @@
                                     <input id="sk_notaris" 
                                            name="sk_notaris" 
                                            type="file" 
-                                           accept=".pdf,.jpg,.jpeg,.png"
+                                           accept=".pdf,application/pdf"
                                            @change="skFileName = $event.target.files[0] ? $event.target.files[0].name : ''"
                                            class="hidden" />
                                     <label for="sk_notaris" 
@@ -536,7 +536,7 @@
                                             {{ $user->sk_notaris ? 'Unggah Berkas Baru Pengganti' : 'Pilih Berkas SK Notaris' }}
                                         </span>
                                         <span x-show="skFileName" x-text="skFileName" class="text-xs font-bold text-[#0066d6] break-all"></span>
-                                        <span class="text-[10px] text-gray-400 mt-1">Format PDF, JPG, PNG (Maks. 25MB)</span>
+                                        <span class="text-[10px] text-gray-400 mt-1">Format PDF (Maks. 25MB)</span>
                                     </label>
                                 </div>
                                 @error('sk_notaris')
@@ -544,13 +544,17 @@
                                 @enderror
                             </div>
 
-                            <!-- Berkas SK PPAT -->
+                            <!-- Berkas BA Sumpah Notaris -->
+                            @php
+                                $profileBaSumpahFile = $user->berita_acara_sumpah ?: $user->sk_ppat;
+                                $profileBaSumpahType = $user->berita_acara_sumpah ? 'berita_acara_sumpah' : 'sk_ppat';
+                            @endphp
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">
-                                    Berkas SK PPAT
+                                    Berkas BA Sumpah Notaris
                                 </label>
 
-                                @if ($user->sk_ppat)
+                                @if ($profileBaSumpahFile)
                                     <div class="mb-3 p-3 bg-white rounded-xl border border-blue-200 flex items-center justify-between gap-3 shadow-xs">
                                         <div class="flex items-center gap-2.5 min-w-0">
                                             <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
@@ -559,11 +563,11 @@
                                                 </svg>
                                             </div>
                                             <div class="min-w-0">
-                                                <p class="text-xs font-bold text-gray-800 truncate">SK PPAT Tersimpan</p>
+                                                <p class="text-xs font-bold text-gray-800 truncate">BA Sumpah Notaris Tersimpan</p>
                                                 <p class="text-[10px] text-gray-500">Berkas tersimpan aman</p>
                                             </div>
                                         </div>
-                                        <a href="{{ route('secure.user-dokumen.show', [$user->id, 'sk_ppat']) }}" 
+                                        <a href="{{ route('secure.user-dokumen.show', [$user->id, $profileBaSumpahType]) }}" 
                                            target="_blank" 
                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0066d6] hover:bg-[#0055b8] text-white font-semibold text-xs transition shrink-0">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -575,25 +579,25 @@
                                 @endif
 
                                 <div class="relative">
-                                    <input id="sk_ppat" 
-                                           name="sk_ppat" 
+                                    <input id="ba_sumpah_notaris" 
+                                           name="ba_sumpah_notaris" 
                                            type="file" 
-                                           accept=".pdf,.jpg,.jpeg,.png"
+                                           accept=".pdf,application/pdf"
                                            @change="skPpatFileName = $event.target.files[0] ? $event.target.files[0].name : ''"
                                            class="hidden" />
-                                    <label for="sk_ppat" 
+                                    <label for="ba_sumpah_notaris" 
                                            class="flex flex-col items-center justify-center px-4 py-3.5 border-2 border-dashed border-blue-300 hover:border-[#0066d6] bg-white rounded-xl cursor-pointer transition text-center hover:bg-blue-50/50">
                                         <svg class="w-6 h-6 text-[#0066d6] mb-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                                         </svg>
                                         <span x-show="!skPpatFileName" class="text-xs font-semibold text-gray-700">
-                                            {{ $user->sk_ppat ? 'Unggah Berkas Baru Pengganti' : 'Pilih Berkas SK PPAT' }}
+                                            {{ $profileBaSumpahFile ? 'Unggah Berkas Baru Pengganti' : 'Pilih Berkas BA Sumpah Notaris' }}
                                         </span>
                                         <span x-show="skPpatFileName" x-text="skPpatFileName" class="text-xs font-bold text-[#0066d6] break-all"></span>
-                                        <span class="text-[10px] text-gray-400 mt-1">Format PDF, JPG, PNG (Maks. 25MB)</span>
+                                        <span class="text-[10px] text-gray-400 mt-1">Format PDF (Maks. 25MB)</span>
                                     </label>
                                 </div>
-                                @error('sk_ppat')
+                                @error('ba_sumpah_notaris')
                                     <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
                                 @enderror
                             </div>
@@ -665,7 +669,7 @@
                                     <input id="berita_acara_sumpah" 
                                            name="berita_acara_sumpah" 
                                            type="file" 
-                                           accept=".pdf,.jpg,.jpeg,.png"
+                                           accept=".pdf,application/pdf"
                                            @change="baSumpahFileName = $event.target.files[0] ? $event.target.files[0].name : ''"
                                            class="hidden" />
                                     <label for="berita_acara_sumpah" 
@@ -677,7 +681,7 @@
                                             {{ $user->berita_acara_sumpah ? 'Unggah Berkas Baru Pengganti' : 'Pilih Berkas BA Sumpah PT' }}
                                         </span>
                                         <span x-show="baSumpahFileName" x-text="baSumpahFileName" class="text-xs font-bold text-indigo-600 break-all"></span>
-                                        <span class="text-[10px] text-gray-400 mt-1">Format PDF, JPG, PNG (Maks. 25MB)</span>
+                                        <span class="text-[10px] text-gray-400 mt-1">Format PDF (Maks. 25MB)</span>
                                     </label>
                                 </div>
                                 @error('berita_acara_sumpah')
@@ -719,7 +723,7 @@
                                     <input id="id_card_pengacara" 
                                            name="id_card_pengacara" 
                                            type="file" 
-                                           accept=".pdf,.jpg,.jpeg,.png"
+                                           accept=".pdf,application/pdf"
                                            @change="idCardFileName = $event.target.files[0] ? $event.target.files[0].name : ''"
                                            class="hidden" />
                                     <label for="id_card_pengacara" 
@@ -731,7 +735,7 @@
                                             {{ $user->id_card_pengacara ? 'Unggah Berkas Baru Pengganti' : 'Pilih Berkas ID Card' }}
                                         </span>
                                         <span x-show="idCardFileName" x-text="idCardFileName" class="text-xs font-bold text-indigo-600 break-all"></span>
-                                        <span class="text-[10px] text-gray-400 mt-1">Format PDF, JPG, PNG (Maks. 25MB)</span>
+                                        <span class="text-[10px] text-gray-400 mt-1">Format PDF (Maks. 25MB)</span>
                                     </label>
                                 </div>
                                 @error('id_card_pengacara')
