@@ -358,20 +358,20 @@
                 </div>
             </div>
 
-            <!-- 6. Layanan Harta Kekayaan Yang Pemiliknya Tidak Hadir -->
-            <div x-show="matches('Layanan Harta Kekayaan Yang Pemiliknya Tidak Hadir afwezigheid ghaib hilang aset', 'harta')" 
+            <!-- 6. Harta Kekayaan Yang Pemiliknya Tidak Hadir -->
+            <div x-show="matches('Harta Kekayaan Yang Pemiliknya Tidak Hadir afwezigheid ghaib hilang aset', 'harta')" 
                  x-transition
                  class="group bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/90 hover:border-[#1d68d8] shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between items-center text-center w-full sm:w-[calc(50%-0.5rem)] md:w-[calc(33.333%-0.7rem)] lg:w-[calc(20%-0.85rem)] shrink-0">
                 <div class="flex flex-col items-center w-full">
                     <div class="mb-2 sm:mb-2.5 flex justify-center">
                         <img src="{{ asset('images/layanan/layanan-harta-pemilik-tidak-hadir.png') }}" 
-                             alt="Layanan Harta Kekayaan Yang Pemiliknya Tidak Hadir" 
+                             alt="Harta Kekayaan Yang Pemiliknya Tidak Hadir" 
                              class="w-12 h-12 sm:w-14 sm:h-14 object-contain group-hover:scale-105 transition-transform" />
                     </div>
 
-                    <div class="min-h-[2.75rem] flex items-center justify-center w-full">
-                        <h3 class="text-xs sm:text-sm font-bold text-[#071d40] group-hover:text-[#1d68d8] transition-colors leading-snug line-clamp-2 text-center">
-                            Layanan Harta Kekayaan Yang Pemiliknya Tidak Hadir
+                    <div class="min-h-[3.25rem] flex items-center justify-center w-full">
+                        <h3 class="text-xs sm:text-[13px] font-bold text-[#071d40] group-hover:text-[#1d68d8] transition-colors leading-snug text-center">
+                            Harta Kekayaan Yang Pemiliknya Tidak Hadir
                         </h3>
                     </div>
                 </div>
@@ -387,20 +387,20 @@
                 </div>
             </div>
 
-            <!-- 7. Layanan Harta Peninggalan Yang Tidak Terurus -->
-            <div x-show="matches('Layanan Harta Peninggalan Yang Tidak Terurus onbeheerde boedel warisan terlantar', 'harta')" 
+            <!-- 7. Harta Peninggalan Yang Tidak Terurus -->
+            <div x-show="matches('Harta Peninggalan Yang Tidak Terurus onbeheerde boedel warisan terlantar', 'harta')" 
                  x-transition
                  class="group bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/90 hover:border-[#1d68d8] shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between items-center text-center w-full sm:w-[calc(50%-0.5rem)] md:w-[calc(33.333%-0.7rem)] lg:w-[calc(20%-0.85rem)] shrink-0">
                 <div class="flex flex-col items-center w-full">
                     <div class="mb-2 sm:mb-2.5 flex justify-center">
                         <img src="{{ asset('images/layanan/layanan-harta-tidak-terurus.png') }}" 
-                             alt="Layanan Harta Peninggalan Yang Tidak Terurus" 
+                             alt="Harta Peninggalan Yang Tidak Terurus" 
                              class="w-12 h-12 sm:w-14 sm:h-14 object-contain group-hover:scale-105 transition-transform" />
                     </div>
 
-                    <div class="min-h-[2.75rem] flex items-center justify-center w-full">
-                        <h3 class="text-xs sm:text-sm font-bold text-[#071d40] group-hover:text-[#1d68d8] transition-colors leading-snug line-clamp-2 text-center">
-                            Layanan Harta Peninggalan Yang Tidak Terurus
+                    <div class="min-h-[3.25rem] flex items-center justify-center w-full">
+                        <h3 class="text-xs sm:text-[13px] font-bold text-[#071d40] group-hover:text-[#1d68d8] transition-colors leading-snug text-center">
+                            Harta Peninggalan Yang Tidak Terurus
                         </h3>
                     </div>
                 </div>
@@ -416,20 +416,20 @@
                 </div>
             </div>
 
-            <!-- 8. Layanan Uang Pihak Ketiga -->
-            <div x-show="matches('Layanan Uang Pihak Ketiga konsinyasi penitipan ganti rugi kas', 'harta')" 
+            <!-- 8. Uang Pihak Ketiga -->
+            <div x-show="matches('Uang Pihak Ketiga konsinyasi penitipan ganti rugi kas', 'harta')" 
                  x-transition
                  class="group bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/90 hover:border-[#1d68d8] shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between items-center text-center w-full sm:w-[calc(50%-0.5rem)] md:w-[calc(33.333%-0.7rem)] lg:w-[calc(20%-0.85rem)] shrink-0">
                 <div class="flex flex-col items-center w-full">
                     <div class="mb-2 sm:mb-2.5 flex justify-center">
                         <img src="{{ asset('images/layanan/layanan-uang-pihak-ketiga.png') }}" 
-                             alt="Layanan Uang Pihak Ketiga" 
+                             alt="Uang Pihak Ketiga" 
                              class="w-12 h-12 sm:w-14 sm:h-14 object-contain group-hover:scale-105 transition-transform" />
                     </div>
 
-                    <div class="min-h-[2.75rem] flex items-center justify-center w-full">
-                        <h3 class="text-xs sm:text-sm font-bold text-[#071d40] group-hover:text-[#1d68d8] transition-colors leading-snug line-clamp-2 text-center">
-                            Layanan Uang Pihak Ketiga
+                    <div class="min-h-[3.25rem] flex items-center justify-center w-full">
+                        <h3 class="text-xs sm:text-[13px] font-bold text-[#071d40] group-hover:text-[#1d68d8] transition-colors leading-snug text-center">
+                            Uang Pihak Ketiga
                         </h3>
                     </div>
                 </div>
@@ -445,21 +445,21 @@
                 </div>
             </div>
 
-            {{-- 9. Layanan Kepailitan (LAYANAN KHUSUS PENGACARA) --}}
+            {{-- 9. Kepailitan (LAYANAN KHUSUS PENGACARA) --}}
             @if ($canPengacara)
-            <div x-show="matches('Layanan Kepailitan kurator negara pengadilan niaga pailit insolvensi', 'harta')" 
+            <div x-show="matches('Kepailitan kurator negara pengadilan niaga pailit insolvensi', 'harta')" 
                  x-transition
                  class="group bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/90 hover:border-[#1d68d8] shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between items-center text-center w-full sm:w-[calc(50%-0.5rem)] md:w-[calc(33.333%-0.7rem)] lg:w-[calc(20%-0.85rem)] shrink-0">
                 <div class="flex flex-col items-center w-full">
                     <div class="mb-2 sm:mb-2.5 flex justify-center">
                         <img src="{{ asset('images/layanan/layanan-kepailitan.png') }}" 
-                             alt="Layanan Kepailitan" 
+                             alt="Kepailitan" 
                              class="w-12 h-12 sm:w-14 sm:h-14 object-contain group-hover:scale-105 transition-transform" />
                     </div>
 
-                    <div class="min-h-[2.75rem] flex items-center justify-center w-full">
-                        <h3 class="text-xs sm:text-sm font-bold text-[#071d40] group-hover:text-[#1d68d8] transition-colors leading-snug line-clamp-2 text-center">
-                            Layanan Kepailitan
+                    <div class="min-h-[3.25rem] flex items-center justify-center w-full">
+                        <h3 class="text-xs sm:text-[13px] font-bold text-[#071d40] group-hover:text-[#1d68d8] transition-colors leading-snug text-center">
+                            Kepailitan
                         </h3>
                     </div>
                 </div>

@@ -43,7 +43,13 @@ class DashboardTest extends TestCase
         $response->assertSee('Perwalian');
         $response->assertSee('Pengampuan');
         $response->assertSee('SKHW');
-        $response->assertDontSee('Layanan Kepailitan');
+        $response->assertSee('Harta Kekayaan Yang Pemiliknya Tidak Hadir');
+        $response->assertSee('Harta Peninggalan Yang Tidak Terurus');
+        $response->assertSee('Uang Pihak Ketiga');
+        $response->assertDontSee('Layanan Harta Kekayaan');
+        $response->assertDontSee('Layanan Harta Peninggalan');
+        $response->assertDontSee('Layanan Uang Pihak Ketiga');
+        $response->assertDontSee(route('layanan.pengembangan', 'kepailitan'));
     }
 
     public function test_pengacara_sees_kepailitan_and_not_wasiat(): void
@@ -56,7 +62,9 @@ class DashboardTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Selamat Datang, Budi Advokat');
-        $response->assertSee('Layanan Kepailitan');
+        $response->assertSee('Kepailitan');
+        $response->assertSee(route('layanan.pengembangan', 'kepailitan'));
+        $response->assertDontSee('Layanan Kepailitan');
         $response->assertSee('Perwalian');
         $response->assertDontSee('Pembukaan Wasiat');
         $response->assertDontSee('Pendaftaran Wasiat');
@@ -77,6 +85,6 @@ class DashboardTest extends TestCase
         $response->assertSee('SKHW');
         $response->assertDontSee('Pembukaan Wasiat');
         $response->assertDontSee('Pendaftaran Wasiat');
-        $response->assertDontSee('Layanan Kepailitan');
+        $response->assertDontSee(route('layanan.pengembangan', 'kepailitan'));
     }
 }

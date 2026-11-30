@@ -77,7 +77,7 @@ class LayananController extends Controller
         ],
         'harta-pemilik-tidak-hadir' => [
             'slug' => 'harta-pemilik-tidak-hadir',
-            'nama' => 'Layanan Harta Kekayaan Yang Pemiliknya Tidak Hadir (Afwezigheid)',
+            'nama' => 'Harta Kekayaan Yang Pemiliknya Tidak Hadir (Afwezigheid)',
             'kategori' => 'Pengurusan Harta',
             'badge' => 'Afwezigheid',
             'ringkasan' => 'Penatausahaan dan pengelolaan harta kekayaan milik orang yang tidak hadir atau meninggalkan tempat tinggalnya tanpa menunjuk kuasa.',
@@ -92,7 +92,7 @@ class LayananController extends Controller
         ],
         'harta-tidak-terurus' => [
             'slug' => 'harta-tidak-terurus',
-            'nama' => 'Layanan Harta Peninggalan Yang Tidak Terurus (Onbeheerde Boedel)',
+            'nama' => 'Harta Peninggalan Yang Tidak Terurus (Onbeheerde Boedel)',
             'kategori' => 'Pengurusan Harta',
             'badge' => 'Onbeheerde Boedel',
             'ringkasan' => 'Pengurusan, pendaftaran, dan pemberesan boedel harta peninggalan yang tidak ada ahli warisnya atau seluruh ahli waris menolak warisan.',
@@ -107,7 +107,7 @@ class LayananController extends Controller
         ],
         'uang-pihak-ketiga' => [
             'slug' => 'uang-pihak-ketiga',
-            'nama' => 'Layanan Uang Pihak Ketiga (Konsinyasi)',
+            'nama' => 'Uang Pihak Ketiga (Konsinyasi)',
             'kategori' => 'Pengurusan Harta',
             'badge' => 'Konsinyasi Kas BHP',
             'ringkasan' => 'Penerimaan, penyimpanan, dan penyaluran uang titipan milik pihak ketiga (konsinyasi pembebasan lahan, eksekusi, dll) pada kas BHP.',
@@ -122,7 +122,7 @@ class LayananController extends Controller
         ],
         'kepailitan' => [
             'slug' => 'kepailitan',
-            'nama' => 'Layanan Kepailitan & Kurator Negara',
+            'nama' => 'Kepailitan & Kurator Negara',
             'kategori' => 'Kepailitan',
             'badge' => 'Kurator Negara',
             'ringkasan' => 'Pelaksanaan tugas BHP sebagai Kurator Negara dalam kepengurusan dan pemberesan boedel harta debitur pailit berdasarkan putusan Pengadilan Niaga.',
