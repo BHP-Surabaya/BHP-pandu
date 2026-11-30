@@ -13,9 +13,14 @@
             
             <!-- Left Side: Royal Blue Hero Banner (Full Height) -->
             <div class="w-full lg:w-[340px] bg-gradient-to-b from-[#0c2a55] via-[#103873] to-[#0a1e3d] flex-shrink-0 flex flex-col justify-between items-center p-6 sm:p-8 text-white relative overflow-hidden h-auto lg:h-full">
-                <!-- Decorative Glow Backgrounds -->
+                <!-- Decorative Glow Backgrounds & Tribal Ornament -->
                 <div class="absolute -top-16 -left-16 w-48 h-48 bg-blue-400/15 rounded-full blur-2xl pointer-events-none"></div>
                 <div class="absolute -bottom-16 -right-16 w-48 h-48 bg-amber-400/10 rounded-full blur-2xl pointer-events-none"></div>
+                <div class="absolute left-0 bottom-0 pointer-events-none select-none z-0 overflow-hidden">
+                    <img src="{{ asset('images/sidebar-tribal-ornament.png') }}"
+                         alt=""
+                         class="w-52 sm:w-64 h-auto object-contain object-left-bottom opacity-80" />
+                </div>
 
                 <!-- Brand & Logo (Anchored at Top) -->
                 <div class="flex flex-col items-center text-center relative z-10 w-full">
