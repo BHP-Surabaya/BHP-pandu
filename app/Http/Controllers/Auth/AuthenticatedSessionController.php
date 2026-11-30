@@ -24,11 +24,20 @@ class AuthenticatedSessionController extends Controller
      */
     public function store(LoginRequest $request): RedirectResponse
     {
-        $request->authenticate();
+        $user = $request->validateCredentials();
 
-        $request->session()->regenerate();
+        $request->session()->put([
+            '2fa:user_id' => $user->id,
+            '2fa:remember' => $request->boolean('remember'),
+            '2fa:expires_at' => now()->addMinutes(10)->timestamp,
+        ]);
+        $request->session()->forget('2fa:setup_secret');
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        if ($user->hasGoogle2faEnabled()) {
+            return redirect()->route('two-factor.challenge');
+        }
+
+        return redirect()->route('two-factor.setup');
     }
 
     /**

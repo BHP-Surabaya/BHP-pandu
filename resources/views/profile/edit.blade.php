@@ -5,7 +5,11 @@
 
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6"
          x-data="{ 
-             activeTab: 'profile',
+             activeTab: @js(
+                 $errors->hasBag('twoFactorSetup') || $errors->hasBag('twoFactorReset') || $errors->hasBag('updatePassword') || request('tab') === 'security'
+                     ? 'security'
+                     : ($errors->hasBag('userDeletion') || request('tab') === 'account' ? 'account' : 'profile')
+             ),
              photoPreview: null,
              hapusFoto: false,
              alamatKtp: @js(old('alamat_ktp', $user->alamat_ktp ?? '')),
@@ -866,6 +870,168 @@
                     </div>
                 </form>
             </div>
+
+            <!-- Google Authenticator (2FA) Setup / Management -->
+            <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden max-w-2xl"
+                 x-data="{ showReset2fa: @js($errors->hasBag('twoFactorReset')), copied2fa: false }">
+                <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-[#0c2a55]">Autentikasi Dua Faktor (Google Authenticator)</h3>
+                        <p class="text-xs text-gray-500">Setiap kali login ke akun PanduBHP, kode 6 digit dari Google Authenticator wajib dimasukkan.</p>
+                    </div>
+                    @if ($user->hasGoogle2faEnabled())
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            Aktif
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            Belum Setup
+                        </span>
+                    @endif
+                </div>
+
+                <div class="p-6 space-y-4">
+                    @if (session('status') === 'two-factor-enabled')
+                        <div class="text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                            Google Authenticator berhasil diaktifkan pada akun Anda.
+                        </div>
+                    @elseif (session('status') === 'two-factor-reset')
+                        <div class="text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                            Perangkat Google Authenticator berhasil diperbarui.
+                        </div>
+                    @endif
+
+                    @if (! $user->hasGoogle2faEnabled())
+                        <div class="rounded-xl bg-amber-50/70 border border-amber-200 p-4 text-xs text-amber-900 space-y-1">
+                            <p class="font-bold">Akun Anda belum terhubung dengan Google Authenticator.</p>
+                            <p>Pindai QR Code di bawah menggunakan aplikasi Google Authenticator, lalu masukkan 6 digit kode untuk mengaktifkannya.</p>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row items-center gap-5 bg-gray-50 border border-gray-200 rounded-xl p-4">
+                            <div class="bg-white p-2.5 rounded-xl border border-gray-200 shadow-xs shrink-0">
+                                <div id="profile-two-factor-qr" class="w-40 h-40 flex items-center justify-center"></div>
+                            </div>
+                            <div class="space-y-2.5 w-full">
+                                <p class="text-xs font-semibold text-gray-700">Kode Rahasia Manual:</p>
+                                <div class="flex items-center justify-between gap-2 bg-white border border-gray-300 rounded-xl px-3 py-2">
+                                    <code class="text-xs font-mono tracking-widest text-[#0c2a55] select-all">{{ $twoFactorSecret }}</code>
+                                    <button type="button"
+                                            @click="navigator.clipboard.writeText(@js($twoFactorSecret)); copied2fa = true; setTimeout(() => copied2fa = false, 2000)"
+                                            class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 transition cursor-pointer shrink-0">
+                                        <span x-show="!copied2fa">Salin</span>
+                                        <span x-show="copied2fa" x-cloak class="text-emerald-600">Tersalin!</span>
+                                    </button>
+                                </div>
+                                <p class="text-[11px] text-gray-500">Gunakan kode ini jika kamera tidak dapat memindai QR Code.</p>
+                            </div>
+                        </div>
+
+                        <form method="POST" action="{{ route('profile.two-factor.enable') }}" class="space-y-3">
+                            @csrf
+                            <div>
+                                <label for="two_factor_setup_code" class="block text-xs font-semibold text-gray-700 mb-1">
+                                    Kode Verifikasi 6 Digit <span class="text-red-500">*</span>
+                                </label>
+                                <input id="two_factor_setup_code"
+                                       name="code"
+                                       type="text"
+                                       inputmode="numeric"
+                                       pattern="[0-9]{6}"
+                                       maxlength="6"
+                                       placeholder="000000"
+                                       required
+                                       class="w-full sm:w-56 px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm font-mono tracking-[0.35em] text-center text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#0066d6] focus:border-[#0066d6] transition @error('code', 'twoFactorSetup') border-red-500 @enderror" />
+                                @error('code', 'twoFactorSetup')
+                                    <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
+                                @enderror
+                            </div>
+                            <div class="flex justify-end pt-2 border-t border-gray-100">
+                                <button type="submit"
+                                        class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0066d6] hover:bg-[#0055b8] text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition cursor-pointer">
+                                    Aktifkan Google Authenticator
+                                </button>
+                            </div>
+                        </form>
+                    @else
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/50 border border-emerald-200/80 rounded-xl p-4">
+                            <div class="text-xs text-gray-700">
+                                <p class="font-semibold text-emerald-900">Google Authenticator sudah terpasang di akun Anda.</p>
+                                <p class="text-gray-500 mt-0.5">Diaktifkan pada {{ $user->google2fa_enabled_at?->translatedFormat('d F Y, H:i') }}</p>
+                            </div>
+                            <button type="button"
+                                    @click="showReset2fa = !showReset2fa"
+                                    class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 transition cursor-pointer shrink-0">
+                                <span x-text="showReset2fa ? 'Tutup Form Reset' : 'Ganti Perangkat / Reset'"></span>
+                            </button>
+                        </div>
+
+                        <div x-show="showReset2fa" x-cloak class="space-y-4 pt-2 border-t border-gray-100">
+                            <div class="flex flex-col sm:flex-row items-center gap-5 bg-gray-50 border border-gray-200 rounded-xl p-4">
+                                <div class="bg-white p-2.5 rounded-xl border border-gray-200 shadow-xs shrink-0">
+                                    <div id="profile-two-factor-qr" class="w-40 h-40 flex items-center justify-center"></div>
+                                </div>
+                                <div class="space-y-2 w-full">
+                                    <p class="text-xs font-semibold text-gray-700">Kode Rahasia Baru:</p>
+                                    <div class="flex items-center justify-between gap-2 bg-white border border-gray-300 rounded-xl px-3 py-2">
+                                        <code class="text-xs font-mono tracking-widest text-[#0c2a55] select-all">{{ $twoFactorSecret }}</code>
+                                        <button type="button"
+                                                @click="navigator.clipboard.writeText(@js($twoFactorSecret)); copied2fa = true; setTimeout(() => copied2fa = false, 2000)"
+                                                class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 transition cursor-pointer shrink-0">
+                                            <span x-show="!copied2fa">Salin</span>
+                                            <span x-show="copied2fa" x-cloak class="text-emerald-600">Tersalin!</span>
+                                        </button>
+                                    </div>
+                                    <p class="text-[11px] text-gray-500">Pindai QR Code baru ini di perangkat baru Anda sebelum konfirmasi.</p>
+                                </div>
+                            </div>
+
+                            <form method="POST" action="{{ route('profile.two-factor.reset') }}" class="space-y-3">
+                                @csrf
+                                <div>
+                                    <label for="two_factor_reset_password" class="block text-xs font-semibold text-gray-700 mb-1">
+                                        Kata Sandi Saat Ini <span class="text-red-500">*</span>
+                                    </label>
+                                    <input id="two_factor_reset_password"
+                                           name="current_password"
+                                           type="password"
+                                           autocomplete="current-password"
+                                           required
+                                           placeholder="••••••••"
+                                           class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#0066d6] focus:border-[#0066d6] transition @error('current_password', 'twoFactorReset') border-red-500 @enderror" />
+                                    @error('current_password', 'twoFactorReset')
+                                        <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                                <div>
+                                    <label for="two_factor_reset_code" class="block text-xs font-semibold text-gray-700 mb-1">
+                                        Kode OTP Baru (6 Digit) <span class="text-red-500">*</span>
+                                    </label>
+                                    <input id="two_factor_reset_code"
+                                           name="code"
+                                           type="text"
+                                           inputmode="numeric"
+                                           pattern="[0-9]{6}"
+                                           maxlength="6"
+                                           placeholder="000000"
+                                           required
+                                           class="w-full sm:w-56 px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm font-mono tracking-[0.35em] text-center text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#0066d6] focus:border-[#0066d6] transition @error('code', 'twoFactorReset') border-red-500 @enderror" />
+                                    @error('code', 'twoFactorReset')
+                                        <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                                <div class="flex justify-end pt-2 border-t border-gray-100">
+                                    <button type="submit"
+                                            class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0066d6] hover:bg-[#0055b8] text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition cursor-pointer">
+                                        Simpan Perangkat Baru
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    @endif
+                </div>
+            </div>
         </div>
 
         <!-- ================= TAB 3: PENGATURAN & HAPUS AKUN ================= -->
@@ -1105,5 +1271,15 @@
             </div>
         </form>
     </x-modal>
+
+    <script src="{{ asset('js/qrcode-svg.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var qrEl = document.getElementById('profile-two-factor-qr');
+            if (qrEl && window.renderQrCodeSvg) {
+                window.renderQrCodeSvg(qrEl, @js($twoFactorQrUri), 160);
+            }
+        });
+    </script>
 
 </x-portal-layout>
