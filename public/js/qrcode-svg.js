@@ -157,13 +157,7 @@
         drawFinder(0, size - 7);
         drawFinder(size - 7, 0);
 
-        // Timing patterns
-        for (var i = 8; i < size - 8; i++) {
-            setMod(6, i, i % 2 === 0 ? 1 : 0, true);
-            setMod(i, 6, i % 2 === 0 ? 1 : 0, true);
-        }
-
-        // Alignment patterns
+        // Alignment patterns (draw before timing so centers on row/col 6 are not skipped)
         var pts = ALIGN[version];
         for (var i = 0; i < pts.length; i++) {
             for (var j = 0; j < pts.length; j++) {
@@ -176,6 +170,12 @@
                     }
                 }
             }
+        }
+
+        // Timing patterns
+        for (var i = 8; i < size - 8; i++) {
+            if (!reserved[6][i]) setMod(6, i, i % 2 === 0 ? 1 : 0, true);
+            if (!reserved[i][6]) setMod(i, 6, i % 2 === 0 ? 1 : 0, true);
         }
 
         // Dark module & reserve format/version areas
@@ -227,17 +227,20 @@
             }
         }
 
-        // Format info for ECC-M (00) + mask 0 (000) -> 0x5412 ^ (00000 << 10 | BCH) = 0x5412
+        // Format info for ECC-M (00) + mask 0 (000) -> 0x5412 (MSB-first: bit 14..0)
         var fmt = 0x5412;
         for (var i = 0; i < 15; i++) {
-            var bit = (fmt >> i) & 1;
+            var bit = (fmt >> (14 - i)) & 1;
+
+            // Copy 1: top-left
             if (i < 6) mat[8][i] = bit;
             else if (i < 8) mat[8][i + 1] = bit;
-            else mat[8][size - 15 + i] = bit;
-
-            if (i < 8) mat[size - 1 - i][8] = bit;
-            else if (i < 9) mat[7][8] = bit;
+            else if (i === 8) mat[7][8] = bit;
             else mat[14 - i][8] = bit;
+
+            // Copy 2: bottom-left & top-right
+            if (i < 7) mat[size - 1 - i][8] = bit;
+            else mat[8][size - 15 + i] = bit;
         }
 
         return mat;
