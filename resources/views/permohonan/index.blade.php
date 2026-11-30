@@ -3,7 +3,7 @@
         Histori Permohonan - Balai Harta Peninggalan
     </x-slot>
 
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <!-- Header -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
@@ -76,43 +76,44 @@
                     <table class="w-full text-left text-xs text-gray-700">
                         <thead class="bg-[#f0f4f9] text-[#0c2a55] uppercase text-[11px] font-bold border-b border-blue-100">
                             <tr>
-                                <th class="px-6 py-3.5">No. Permohonan</th>
-                                <th class="px-6 py-3.5">Nama Pewasiat</th>
-                                <th class="px-6 py-3.5">Status</th>
-                                <th class="px-6 py-3.5">Tanggal Dibuat</th>
-                                <th class="px-6 py-3.5 text-right">Aksi</th>
+                                <th class="px-5 py-3.5 whitespace-nowrap">No. Permohonan</th>
+                                <th class="px-5 py-3.5">Nama Pewasiat</th>
+                                <th class="px-5 py-3.5 whitespace-nowrap">Status</th>
+                                <th class="px-5 py-3.5 whitespace-nowrap">Tanggal Dibuat</th>
+                                <th class="px-5 py-3.5 text-right whitespace-nowrap">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100">
                             @foreach ($permohonans as $p)
                                 <tr class="hover:bg-gray-50/80 transition">
-                                    <td class="px-6 py-4 font-mono font-semibold text-gray-900">
+                                    <td class="px-5 py-4 font-mono font-semibold text-gray-900 whitespace-nowrap">
                                         {{ $p->nomor_permohonan }}
                                     </td>
-                                    <td class="px-6 py-4 font-medium text-gray-800">
+                                    <td class="px-5 py-4 font-medium text-gray-800">
                                         {{ $p->pewasiat?->nama_lengkap ?? '-' }}
                                     </td>
-                                    <td class="px-6 py-4">
+                                    <td class="px-5 py-4 whitespace-nowrap">
                                         @php
                                             $pemohonStatus = $p->pemohon_status_label;
-                                            $badgeClasses = match ($pemohonStatus) {
-                                                'Draft' => 'bg-amber-50 text-amber-700 border border-amber-200',
-                                                'Verifikasi PNBP' => 'bg-blue-50 text-blue-700 border border-blue-200',
-                                                'Verifikasi Berkas' => 'bg-indigo-50 text-indigo-700 border border-indigo-200',
-                                                'Perlu Revisi' => 'bg-rose-50 text-rose-700 border border-rose-200',
-                                                'Ditolak' => 'bg-red-50 text-red-700 border border-red-200',
-                                                'Selesai' => 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-                                                default => 'bg-gray-100 text-gray-700',
+                                            [$badgeClasses, $dotClass] = match ($pemohonStatus) {
+                                                'Draft' => ['bg-amber-50 text-amber-800 border border-amber-200/90', 'bg-amber-500'],
+                                                'Verifikasi PNBP' => ['bg-sky-50 text-sky-800 border border-sky-200/90', 'bg-sky-500'],
+                                                'Verifikasi Berkas' => ['bg-indigo-50 text-indigo-800 border border-indigo-200/90', 'bg-indigo-500'],
+                                                'Perlu Revisi' => ['bg-rose-50 text-rose-800 border border-rose-200/90', 'bg-rose-500'],
+                                                'Ditolak' => ['bg-red-50 text-red-800 border border-red-200/90', 'bg-red-500'],
+                                                'Selesai' => ['bg-emerald-50 text-emerald-800 border border-emerald-200/90', 'bg-emerald-500'],
+                                                default => ['bg-gray-100 text-gray-700 border border-gray-200', 'bg-gray-500'],
                                             };
                                         @endphp
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold {{ $badgeClasses }}">
-                                            {{ $pemohonStatus }}
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap {{ $badgeClasses }}">
+                                            <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $dotClass }}"></span>
+                                            <span>{{ $pemohonStatus }}</span>
                                         </span>
                                     </td>
-                                    <td class="px-6 py-4 text-gray-500">
+                                    <td class="px-5 py-4 text-gray-500 whitespace-nowrap">
                                         {{ $p->created_at->format('d M Y, H:i') }}
                                     </td>
-                                    <td class="px-6 py-4 text-right">
+                                    <td class="px-5 py-4 text-right whitespace-nowrap">
                                         <div class="flex items-center justify-end gap-1.5">
                                             <a href="{{ route('permohonan.tahap2', $p->id) }}" 
                                                class="px-2.5 py-1 text-[11px] font-bold rounded-md bg-[#edf4fb] text-[#0066cc] hover:bg-[#d8e9f8] transition">
