@@ -131,6 +131,8 @@
             </div>
         @endif
 
+        <x-pnbp-reminder-banner :reminders="$userPermohonans->filter(fn ($p) => $p->voucher?->reminder_sent_at !== null && ! $p->voucher?->isLunas())" />
+
         <!-- ================= KATALOG LAYANAN ================= -->
         @php
             $canNotaris = Auth::user()?->canAccessNotarisServices() ?? false;

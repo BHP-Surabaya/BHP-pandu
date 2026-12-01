@@ -24,7 +24,7 @@
         openTindakLanjutModal(item) {
             this.selectedItem = item;
             this.form.ntpn = item.ntpn || '';
-            this.form.nominal = item.nominal_tagihan || 200000;
+            this.form.nominal = item.nominal_tagihan || 500000;
             this.form.tanggal_bayar = item.tanggal_bayar_iso || '{{ now()->format('Y-m-d') }}';
             this.form.catatan = item.catatan || '';
             this.form.fileName = '';
@@ -98,7 +98,7 @@
                         Verifikasi PNBP &amp; SLA Layanan
                     </h1>
                     <p class="text-sm text-gray-500 mt-1">
-                        Pemantauan status pembayaran tagihan PNBP, validasi nomor transaksi (NTPN), upload bukti voucher, dan mitigasi batas SLA 14 hari.
+                        Pemantauan status pembayaran tagihan PNBP, pengiriman reminder ke pemohon, validasi NTPN/bukti voucher, dan pengawasan SLA 14 hari kalender.
                     </p>
                 </div>
 
@@ -180,7 +180,7 @@
                 </div>
             </a>
 
-            <!-- Card 2: Belum Bayar (Aktif SLA 14 Hari) -->
+            <!-- Card 2: Belum Bayar (Reminder ke Pemohon) -->
             <a href="{{ route('bendahara.verifikasi.index', ['status' => 'belum_bayar', 'q' => request('q')]) }}"
                class="bg-white rounded-2xl border p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3.5 sm:gap-4 {{ ($statusFilter ?? '') === 'belum_bayar' ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-gray-100 hover:border-amber-200' }}">
                 <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-600 border border-amber-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -197,13 +197,13 @@
                             Belum Bayar
                         </span>
                         <span class="text-[11px] sm:text-xs font-semibold text-amber-600 leading-snug truncate">
-                            Batas SLA 14 Hari
+                            Reminder ke Pemohon
                         </span>
                     </div>
                 </div>
             </a>
 
-            <!-- Card 3: Lewat SLA (> 14 Hari / Kadaluarsa) -->
+            <!-- Card 3: Lewat SLA (> 14 Hari Kalender / Tanggung Jawab Bendahara) -->
             <a href="{{ route('bendahara.verifikasi.index', ['status' => 'kadaluarsa', 'q' => request('q')]) }}"
                class="bg-white rounded-2xl border p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3.5 sm:gap-4 {{ ($statusFilter ?? '') === 'kadaluarsa' ? 'border-rose-400 ring-2 ring-rose-400/20' : 'border-gray-100 hover:border-rose-200' }}">
                 <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-rose-50 text-rose-600 border border-rose-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -220,7 +220,7 @@
                             SLA Terlampaui
                         </span>
                         <span class="text-[11px] sm:text-xs font-bold text-rose-600 leading-snug truncate">
-                            Harus Daftar Ulang
+                            Tanggung Jawab Bendahara
                         </span>
                     </div>
                 </div>
@@ -302,7 +302,7 @@
                         Daftar Antrean Verifikasi PNBP
                     </h2>
                     <p class="text-xs text-gray-500 mt-0.5">
-                        Menampilkan permohonan yang memerlukan validasi setoran PNBP dan pemantauan masa tenggang 14 hari.
+                        Menampilkan permohonan yang memerlukan validasi setoran PNBP, reminder ke pemohon, dan pengawasan batas 14 hari kalender.
                     </p>
                 </div>
                 <div class="text-xs font-semibold text-gray-500 bg-gray-50 px-3 py-1.5 rounded-xl border border-gray-200/80 whitespace-nowrap shrink-0">
@@ -350,7 +350,7 @@
                                         </button>
                                     </div>
                                     <span class="text-[11px] text-gray-500 block mt-0.5">
-                                        Tarif: Rp {{ number_format($item['nominal_tagihan'] ?? 200000, 0, ',', '.') }}
+                                        Tarif: Rp {{ number_format($item['nominal_tagihan'] ?? 500000, 0, ',', '.') }}
                                     </span>
                                 </td>
 
@@ -433,7 +433,7 @@
                                 </td>
 
                                 <!-- 7. Keterangan -->
-                                <td class="py-3.5 px-3 align-middle max-w-[160px]">
+                                <td class="py-3.5 px-3 align-middle max-w-[200px]">
                                     @if (($item['status_pnbp'] ?? '') === 'sudah_bayar')
                                         <span class="text-xs font-semibold text-emerald-700 block">
                                             Terverifikasi Lunas
@@ -443,14 +443,22 @@
                                         @endif
                                     @elseif ($item['is_expired'] ?? false)
                                         <span class="text-xs font-semibold text-rose-600 block">
-                                            Lewat SLA 14 Hari
+                                            SLA 14 Hari Kalender Terlampaui
                                         </span>
-                                        <span class="text-[11px] text-rose-500 block mt-0.5">Harus daftar ulang</span>
+                                        <span class="text-[11px] text-rose-600 font-medium block mt-0.5">
+                                            Tanggung jawab Bendahara (kelolosan verifikasi)
+                                        </span>
                                     @else
                                         <span class="text-xs font-semibold text-amber-700 block">
-                                            Sisa {{ $item['sla_hari_sisa'] ?? 14 }} hari SLA
+                                            Reminder ke Pemohon
                                         </span>
-                                        <span class="text-[11px] text-gray-500 block mt-0.5">Menunggu verifikasi</span>
+                                        @if (($item['reminder_count'] ?? 0) > 0)
+                                            <span class="text-[11px] text-amber-700/90 block mt-0.5">
+                                                Terkirim {{ $item['reminder_count'] }}x @if (!empty($item['reminder_sent_at']))({{ $item['reminder_sent_at'] }})@endif
+                                            </span>
+                                        @else
+                                            <span class="text-[11px] text-gray-500 block mt-0.5">Belum ada reminder terkirim</span>
+                                        @endif
                                     @endif
                                 </td>
 
@@ -467,6 +475,19 @@
                                                 <span>Perbarui</span>
                                             </button>
                                         @else
+                                            <!-- Tombol Kirim Reminder ke Pemohon -->
+                                            <form method="POST" action="{{ route('bendahara.verifikasi.reminder', $item['id']) }}" class="inline">
+                                                @csrf
+                                                <button type="submit"
+                                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50/90 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition cursor-pointer"
+                                                        title="Kirim reminder pembayaran ke email &amp; akun pemohon">
+                                                    <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+                                                    </svg>
+                                                    <span>{{ ($item['reminder_count'] ?? 0) > 0 ? 'Reminder Lagi' : 'Kirim Reminder' }}</span>
+                                                </button>
+                                            </form>
+
                                             <!-- Tombol Cek Web Billing AHU Online -->
                                             <a href="https://ahu.go.id/billing/voucher"
                                                target="_blank"
@@ -640,10 +661,20 @@
                                 </div>
                                 <div class="sm:col-span-3 sm:text-right">
                                     <span class="text-[10px] text-slate-400 block font-medium">Tarif PNBP</span>
-                                    <span class="font-bold text-slate-900 block mt-0.5" x-text="'Rp ' + Number(selectedItem ? selectedItem.nominal_tagihan || 200000 : 200000).toLocaleString('id-ID')"></span>
+                                    <span class="font-bold text-slate-900 block mt-0.5" x-text="'Rp ' + Number(selectedItem ? selectedItem.nominal_tagihan || 500000 : 500000).toLocaleString('id-ID')"></span>
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Peringatan Tanggung Jawab Bendahara Jika SLA 14 Hari Kalender Terlampaui -->
+                        <template x-if="selectedItem?.is_expired">
+                            <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-900 space-y-1">
+                                <p class="font-bold text-rose-800">SLA 14 Hari Kalender Terlampaui</p>
+                                <p class="leading-relaxed">
+                                    Permohonan ini melewati 14 hari kalender tanpa verifikasi status pembayaran. Kelolosan ini menjadi <strong>tanggung jawab Bendahara</strong> dan permohonan tetap dapat diverifikasi tanpa pendaftaran ulang oleh pemohon.
+                                </p>
+                            </div>
+                        </template>
 
                         <!-- Unggah Screenshot / Bukti Cek Web Billing AHU -->
                         <div>
@@ -865,7 +896,7 @@
                         </p>
                         <template x-if="selectedItem?.is_expired">
                             <div class="p-3 rounded-xl bg-rose-100/80 border border-rose-300 text-rose-900 font-semibold text-xs leading-relaxed">
-                                ⚠️ <strong>Status Batal Otomatis:</strong> Batas 14 hari telah terlampaui. Kode billing kadaluarsa dan pemohon <strong>harus melakukan registrasi ulang</strong>.
+                                ⚠️ <strong>Tanggung Jawab Bendahara:</strong> Batas 14 hari kalender telah terlampaui tanpa verifikasi bayar atau belum bayar. Kelolosan verifikasi ini menjadi <strong>tanggung jawab Bendahara</strong>.
                             </div>
                         </template>
                     </div>

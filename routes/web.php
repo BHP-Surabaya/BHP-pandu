@@ -144,6 +144,7 @@ Route::middleware(['auth', 'role:kepala_bhp,kepala_balai'])->prefix('kepala')->n
 Route::middleware(['auth', 'role:bendahara,bendahara_penerimaan'])->prefix('bendahara')->name('bendahara.')->group(function () {
     Route::get('/verifikasi-pnbp', [BendaharaPnbpController::class, 'index'])->name('verifikasi.index');
     Route::post('/verifikasi-pnbp/{id}/tindak-lanjut', [BendaharaPnbpController::class, 'tindakLanjut'])->name('verifikasi.tindak-lanjut');
+    Route::post('/verifikasi-pnbp/{id}/reminder', [BendaharaPnbpController::class, 'sendReminder'])->name('verifikasi.reminder');
     Route::get('/riwayat-pnbp', [BendaharaPnbpController::class, 'history'])->name('history.index');
     Route::get('/riwayat-pnbp/export', [BendaharaPnbpController::class, 'export'])->name('history.export');
 });

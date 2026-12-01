@@ -90,6 +90,8 @@
             </div>
         @endif
 
+        <x-pnbp-reminder-banner :reminders="$pnbpReminders ?? collect()" :show-action-link="false" />
+
         <!-- Card List Table -->
         <div class="bg-white rounded-xl border border-gray-200/80 shadow-[0_2px_8px_rgba(0,0,0,0.02)] overflow-hidden">
             @if ($permohonans->isEmpty())
