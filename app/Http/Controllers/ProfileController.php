@@ -23,24 +23,31 @@ class ProfileController extends Controller
     public function edit(Request $request): View
     {
         $user = $request->user();
-        $sessionKey = $user->hasGoogle2faEnabled() ? 'profile:2fa_reset_secret' : 'profile:2fa_setup_secret';
+        $twoFactorSecret = null;
+        $twoFactorQrSvg = null;
 
-        $twoFactorSecret = $request->session()->get($sessionKey);
-        if (! is_string($twoFactorSecret) || $twoFactorSecret === '') {
-            $twoFactorSecret = $this->authenticator->generateSecret();
-            $request->session()->put($sessionKey, $twoFactorSecret);
+        if ($user->requiresGoogle2fa()) {
+            $sessionKey = $user->hasGoogle2faEnabled() ? 'profile:2fa_reset_secret' : 'profile:2fa_setup_secret';
+
+            $twoFactorSecret = $request->session()->get($sessionKey);
+            if (! is_string($twoFactorSecret) || $twoFactorSecret === '') {
+                $twoFactorSecret = $this->authenticator->generateSecret();
+                $request->session()->put($sessionKey, $twoFactorSecret);
+            }
+
+            $twoFactorQrUri = $this->authenticator->getOtpAuthUri(
+                (string) config('app.name', 'PanduBHP'),
+                $user->email,
+                $twoFactorSecret
+            );
+
+            $twoFactorQrSvg = $this->authenticator->renderQrCodeSvg($twoFactorQrUri, 180);
         }
-
-        $twoFactorQrUri = $this->authenticator->getOtpAuthUri(
-            (string) config('app.name', 'PanduBHP'),
-            $user->email,
-            $twoFactorSecret
-        );
 
         return view('profile.edit', [
             'user' => $user,
             'twoFactorSecret' => $twoFactorSecret,
-            'twoFactorQrSvg' => $this->authenticator->renderQrCodeSvg($twoFactorQrUri, 180),
+            'twoFactorQrSvg' => $twoFactorQrSvg,
         ]);
     }
 

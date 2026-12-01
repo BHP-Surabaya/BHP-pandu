@@ -135,7 +135,7 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect('/');
     }
 
-    public function test_kepala_bhp_can_authenticate_using_credentials_and_totp(): void
+    public function test_kepala_bhp_can_authenticate_directly_without_totp(): void
     {
         $service = app(GoogleAuthenticatorService::class);
         $secret = $service->generateSecret();
@@ -151,15 +151,8 @@ class AuthenticationTest extends TestCase
             'password' => 'password',
         ]);
 
-        $this->assertGuest();
-        $response->assertRedirect(route('two-factor.challenge', absolute: false));
-
-        $verifyResponse = $this->post(route('two-factor.challenge.store'), [
-            'code' => $service->getCurrentCode($secret),
-        ]);
-
         $this->assertAuthenticatedAs($kepala);
         $this->assertTrue($kepala->isKepalaBhp());
-        $verifyResponse->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('dashboard', absolute: false));
     }
 }

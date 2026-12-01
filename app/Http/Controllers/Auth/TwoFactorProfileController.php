@@ -22,6 +22,7 @@ class TwoFactorProfileController extends Controller
     public function enable(Request $request): RedirectResponse
     {
         $user = $request->user();
+        abort_unless($user->requiresGoogle2fa(), 403);
 
         if ($user->hasGoogle2faEnabled()) {
             return redirect()->route('profile.edit', ['tab' => 'security'])
@@ -66,6 +67,7 @@ class TwoFactorProfileController extends Controller
     public function reset(Request $request): RedirectResponse
     {
         $user = $request->user();
+        abort_unless($user->requiresGoogle2fa(), 403);
 
         $request->validateWithBag('twoFactorReset', [
             'current_password' => ['required', 'current_password'],
