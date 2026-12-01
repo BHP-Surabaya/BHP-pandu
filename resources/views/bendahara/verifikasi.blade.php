@@ -101,16 +101,6 @@
                         Pemantauan status pembayaran tagihan PNBP, pengiriman reminder ke pemohon, validasi NTPN/bukti voucher, dan pengawasan SLA 14 hari kalender.
                     </p>
                 </div>
-
-                <div class="flex items-center gap-2.5">
-                    <a href="{{ route('bendahara.history.index') }}" 
-                       class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold shadow-xs transition hover:border-gray-300">
-                        <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <span>Riwayat PNBP ({{ $stats['total_terverifikasi'] ?? 0 }})</span>
-                    </a>
-                </div>
             </div>
         </div>
 
