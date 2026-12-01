@@ -159,21 +159,21 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
             <!-- Card 1: Sudah Bayar (Perlu Tindak Lanjut) -->
             <a href="{{ route('bendahara.verifikasi.index', ['status' => 'sudah_bayar', 'q' => request('q')]) }}"
-               class="bg-white rounded-2xl border p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3.5 sm:gap-4 {{ ($statusFilter ?? '') === 'sudah_bayar' ? 'border-emerald-400 ring-2 ring-emerald-400/20' : 'border-gray-100 hover:border-emerald-200' }}">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+               class="bg-white rounded-2xl border p-4 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3 {{ ($statusFilter ?? '') === 'sudah_bayar' ? 'border-emerald-400 ring-2 ring-emerald-400/20' : 'border-gray-100 hover:border-emerald-200' }}">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                 </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span class="text-3xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
                         {{ $stats['sudah_bayar'] ?? 0 }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
+                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-tight">
                             Sudah Bayar
                         </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-emerald-600 leading-snug truncate">
+                        <span class="text-[11px] font-semibold text-emerald-600 leading-tight mt-0.5">
                             Perlu Tindak Lanjut
                         </span>
                     </div>
@@ -182,21 +182,21 @@
 
             <!-- Card 2: Belum Bayar (Reminder ke Pemohon) -->
             <a href="{{ route('bendahara.verifikasi.index', ['status' => 'belum_bayar', 'q' => request('q')]) }}"
-               class="bg-white rounded-2xl border p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3.5 sm:gap-4 {{ ($statusFilter ?? '') === 'belum_bayar' ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-gray-100 hover:border-amber-200' }}">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-600 border border-amber-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+               class="bg-white rounded-2xl border p-4 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3 {{ ($statusFilter ?? '') === 'belum_bayar' ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-gray-100 hover:border-amber-200' }}">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-50 text-amber-600 border border-amber-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                 </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span class="text-3xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
                         {{ $stats['belum_bayar'] ?? 0 }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
+                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-tight">
                             Belum Bayar
                         </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-amber-600 leading-snug truncate">
+                        <span class="text-[11px] font-semibold text-amber-600 leading-tight mt-0.5">
                             Reminder ke Pemohon
                         </span>
                     </div>
@@ -205,21 +205,21 @@
 
             <!-- Card 3: Lewat SLA (> 14 Hari Kalender / Tanggung Jawab Bendahara) -->
             <a href="{{ route('bendahara.verifikasi.index', ['status' => 'kadaluarsa', 'q' => request('q')]) }}"
-               class="bg-white rounded-2xl border p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3.5 sm:gap-4 {{ ($statusFilter ?? '') === 'kadaluarsa' ? 'border-rose-400 ring-2 ring-rose-400/20' : 'border-gray-100 hover:border-rose-200' }}">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-rose-50 text-rose-600 border border-rose-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+               class="bg-white rounded-2xl border p-4 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3 {{ ($statusFilter ?? '') === 'kadaluarsa' ? 'border-rose-400 ring-2 ring-rose-400/20' : 'border-gray-100 hover:border-rose-200' }}">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-rose-50 text-rose-600 border border-rose-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
                     </svg>
                 </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-rose-600 leading-none shrink-0 tracking-tight">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span class="text-3xl font-black text-rose-600 leading-none shrink-0 tracking-tight">
                         {{ $stats['kadaluarsa'] ?? 0 }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
+                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-tight">
                             SLA Terlampaui
                         </span>
-                        <span class="text-[11px] sm:text-xs font-bold text-rose-600 leading-snug truncate">
+                        <span class="text-[11px] font-bold text-rose-600 leading-tight mt-0.5">
                             Tanggung Jawab Bendahara
                         </span>
                     </div>
@@ -228,21 +228,21 @@
 
             <!-- Card 4: Total Permohonan Masuk -->
             <a href="{{ route('bendahara.verifikasi.index', ['status' => 'all', 'q' => request('q')]) }}"
-               class="bg-white rounded-2xl border p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3.5 sm:gap-4 {{ ($statusFilter ?? 'all') === 'all' ? 'border-blue-400 ring-2 ring-blue-400/20' : 'border-gray-100 hover:border-blue-200' }}">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-blue-50 text-blue-600 border border-blue-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+               class="bg-white rounded-2xl border p-4 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3 {{ ($statusFilter ?? 'all') === 'all' ? 'border-blue-400 ring-2 ring-blue-400/20' : 'border-gray-100 hover:border-blue-200' }}">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-50 text-blue-600 border border-blue-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z" />
                     </svg>
                 </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span class="text-3xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
                         {{ $stats['total_verifikasi'] ?? 0 }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
+                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-tight">
                             Total Antrean
                         </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-blue-600 leading-snug truncate">
+                        <span class="text-[11px] font-semibold text-blue-600 leading-tight mt-0.5">
                             Semua Layanan
                         </span>
                     </div>
