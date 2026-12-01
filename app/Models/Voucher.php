@@ -10,6 +10,8 @@ class Voucher extends Model
 {
     use HasFactory;
 
+    public const DEFAULT_TARIF_PNBP = 500000;
+
     protected $fillable = [
         'permohonan_id',
         'nomor_voucher',
@@ -20,6 +22,8 @@ class Voucher extends Model
         'file_voucher',
         'kadaluarsa_pada',
         'catatan',
+        'reminder_sent_at',
+        'reminder_count',
     ];
 
     /**
@@ -33,6 +37,8 @@ class Voucher extends Model
             'tanggal_bayar' => 'date',
             'kadaluarsa_pada' => 'datetime',
             'nominal' => 'integer',
+            'reminder_sent_at' => 'datetime',
+            'reminder_count' => 'integer',
         ];
     }
 
@@ -87,6 +93,14 @@ class Voucher extends Model
         $target = $deadline->copy()->startOfDay();
 
         return (int) max(0, $now->diffInDays($target, false));
+    }
+
+    /**
+     * Resolve voucher nominal using default Pembukaan Wasiat Tertutup PNBP tariff.
+     */
+    public static function resolveNominal(?self $voucher): int
+    {
+        return (int) ($voucher?->nominal ?: self::DEFAULT_TARIF_PNBP);
     }
 
     /**

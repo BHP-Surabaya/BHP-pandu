@@ -6,6 +6,7 @@ use App\Models\AhliWaris;
 use App\Models\Pasangan;
 use App\Models\Permohonan;
 use App\Models\Pewasiat;
+use App\Models\Voucher;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,7 +27,16 @@ class PermohonanWasiatController extends Controller
             ->latest()
             ->paginate(10);
 
-        return view('permohonan.index', compact('permohonans'));
+        $pnbpReminders = Permohonan::with(['pewasiat', 'voucher'])
+            ->where('user_id', auth()->id())
+            ->whereHas('voucher', function ($query) {
+                $query->whereNotNull('reminder_sent_at')
+                    ->whereNotIn('status_pembayaran', ['lunas', 'sudah_bayar']);
+            })
+            ->latest()
+            ->get();
+
+        return view('permohonan.index', compact('permohonans', 'pnbpReminders'));
     }
 
     /**
@@ -290,6 +300,7 @@ class PermohonanWasiatController extends Controller
                 ['permohonan_id' => $permohonan->id],
                 [
                     'nomor_voucher' => trim($request->nomor_voucher),
+                    'nominal' => $permohonan->voucher?->nominal ?: Voucher::DEFAULT_TARIF_PNBP,
                     'status_pembayaran' => $permohonan->voucher?->status_pembayaran ?? 'belum_bayar',
                     'tanggal_input' => now(),
                 ]
@@ -374,10 +385,12 @@ class PermohonanWasiatController extends Controller
 
             $voucher->update([
                 'file_voucher' => $filePath,
+                'nominal' => $voucher->nominal ?: Voucher::DEFAULT_TARIF_PNBP,
             ]);
         } else {
             $voucher = $permohonan->voucher()->create([
                 'nomor_voucher' => 'PENDING-'.$permohonan->id.'-'.strtoupper(bin2hex(random_bytes(3))),
+                'nominal' => Voucher::DEFAULT_TARIF_PNBP,
                 'status_pembayaran' => 'belum_bayar',
                 'file_voucher' => $filePath,
             ]);

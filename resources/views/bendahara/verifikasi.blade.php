@@ -24,7 +24,7 @@
         openTindakLanjutModal(item) {
             this.selectedItem = item;
             this.form.ntpn = item.ntpn || '';
-            this.form.nominal = item.nominal_tagihan || 200000;
+            this.form.nominal = item.nominal_tagihan || 500000;
             this.form.tanggal_bayar = item.tanggal_bayar_iso || '{{ now()->format('Y-m-d') }}';
             this.form.catatan = item.catatan || '';
             this.form.fileName = '';
@@ -98,18 +98,8 @@
                         Verifikasi PNBP &amp; SLA Layanan
                     </h1>
                     <p class="text-sm text-gray-500 mt-1">
-                        Pemantauan status pembayaran tagihan PNBP, validasi nomor transaksi (NTPN), upload bukti voucher, dan mitigasi batas SLA 14 hari.
+                        Pemantauan status pembayaran tagihan PNBP, pengiriman reminder ke pemohon, validasi NTPN/bukti voucher, dan pengawasan SLA 14 hari kalender.
                     </p>
-                </div>
-
-                <div class="flex items-center gap-2.5">
-                    <a href="{{ route('bendahara.history.index') }}" 
-                       class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold shadow-xs transition hover:border-gray-300">
-                        <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <span>Riwayat PNBP ({{ $stats['total_terverifikasi'] ?? 0 }})</span>
-                    </a>
                 </div>
             </div>
         </div>
@@ -159,68 +149,68 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
             <!-- Card 1: Sudah Bayar (Perlu Tindak Lanjut) -->
             <a href="{{ route('bendahara.verifikasi.index', ['status' => 'sudah_bayar', 'q' => request('q')]) }}"
-               class="bg-white rounded-2xl border p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3.5 sm:gap-4 {{ ($statusFilter ?? '') === 'sudah_bayar' ? 'border-emerald-400 ring-2 ring-emerald-400/20' : 'border-gray-100 hover:border-emerald-200' }}">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+               class="bg-white rounded-2xl border p-4 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3 {{ ($statusFilter ?? '') === 'sudah_bayar' ? 'border-emerald-400 ring-2 ring-emerald-400/20' : 'border-gray-100 hover:border-emerald-200' }}">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                 </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span class="text-3xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
                         {{ $stats['sudah_bayar'] ?? 0 }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
+                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-tight">
                             Sudah Bayar
                         </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-emerald-600 leading-snug truncate">
+                        <span class="text-[11px] font-semibold text-emerald-600 leading-tight mt-0.5">
                             Perlu Tindak Lanjut
                         </span>
                     </div>
                 </div>
             </a>
 
-            <!-- Card 2: Belum Bayar (Aktif SLA 14 Hari) -->
+            <!-- Card 2: Belum Bayar (Reminder ke Pemohon) -->
             <a href="{{ route('bendahara.verifikasi.index', ['status' => 'belum_bayar', 'q' => request('q')]) }}"
-               class="bg-white rounded-2xl border p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3.5 sm:gap-4 {{ ($statusFilter ?? '') === 'belum_bayar' ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-gray-100 hover:border-amber-200' }}">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-600 border border-amber-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+               class="bg-white rounded-2xl border p-4 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3 {{ ($statusFilter ?? '') === 'belum_bayar' ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-gray-100 hover:border-amber-200' }}">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-50 text-amber-600 border border-amber-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                 </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span class="text-3xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
                         {{ $stats['belum_bayar'] ?? 0 }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
+                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-tight">
                             Belum Bayar
                         </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-amber-600 leading-snug truncate">
-                            Batas SLA 14 Hari
+                        <span class="text-[11px] font-semibold text-amber-600 leading-tight mt-0.5">
+                            Reminder ke Pemohon
                         </span>
                     </div>
                 </div>
             </a>
 
-            <!-- Card 3: Lewat SLA (> 14 Hari / Kadaluarsa) -->
+            <!-- Card 3: Lewat SLA (> 14 Hari Kalender / Tanggung Jawab Bendahara) -->
             <a href="{{ route('bendahara.verifikasi.index', ['status' => 'kadaluarsa', 'q' => request('q')]) }}"
-               class="bg-white rounded-2xl border p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3.5 sm:gap-4 {{ ($statusFilter ?? '') === 'kadaluarsa' ? 'border-rose-400 ring-2 ring-rose-400/20' : 'border-gray-100 hover:border-rose-200' }}">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-rose-50 text-rose-600 border border-rose-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+               class="bg-white rounded-2xl border p-4 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3 {{ ($statusFilter ?? '') === 'kadaluarsa' ? 'border-rose-400 ring-2 ring-rose-400/20' : 'border-gray-100 hover:border-rose-200' }}">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-rose-50 text-rose-600 border border-rose-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
                     </svg>
                 </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-rose-600 leading-none shrink-0 tracking-tight">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span class="text-3xl font-black text-rose-600 leading-none shrink-0 tracking-tight">
                         {{ $stats['kadaluarsa'] ?? 0 }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
+                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-tight">
                             SLA Terlampaui
                         </span>
-                        <span class="text-[11px] sm:text-xs font-bold text-rose-600 leading-snug truncate">
-                            Harus Daftar Ulang
+                        <span class="text-[11px] font-bold text-rose-600 leading-tight mt-0.5">
+                            Tanggung Jawab Bendahara
                         </span>
                     </div>
                 </div>
@@ -228,21 +218,21 @@
 
             <!-- Card 4: Total Permohonan Masuk -->
             <a href="{{ route('bendahara.verifikasi.index', ['status' => 'all', 'q' => request('q')]) }}"
-               class="bg-white rounded-2xl border p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3.5 sm:gap-4 {{ ($statusFilter ?? 'all') === 'all' ? 'border-blue-400 ring-2 ring-blue-400/20' : 'border-gray-100 hover:border-blue-200' }}">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-blue-50 text-blue-600 border border-blue-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+               class="bg-white rounded-2xl border p-4 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3 {{ ($statusFilter ?? 'all') === 'all' ? 'border-blue-400 ring-2 ring-blue-400/20' : 'border-gray-100 hover:border-blue-200' }}">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-50 text-blue-600 border border-blue-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z" />
                     </svg>
                 </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span class="text-3xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
                         {{ $stats['total_verifikasi'] ?? 0 }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
+                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-tight">
                             Total Antrean
                         </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-blue-600 leading-snug truncate">
+                        <span class="text-[11px] font-semibold text-blue-600 leading-tight mt-0.5">
                             Semua Layanan
                         </span>
                     </div>
@@ -302,7 +292,7 @@
                         Daftar Antrean Verifikasi PNBP
                     </h2>
                     <p class="text-xs text-gray-500 mt-0.5">
-                        Menampilkan permohonan yang memerlukan validasi setoran PNBP dan pemantauan masa tenggang 14 hari.
+                        Menampilkan permohonan yang memerlukan validasi setoran PNBP, reminder ke pemohon, dan pengawasan batas 14 hari kalender.
                     </p>
                 </div>
                 <div class="text-xs font-semibold text-gray-500 bg-gray-50 px-3 py-1.5 rounded-xl border border-gray-200/80 whitespace-nowrap shrink-0">
@@ -350,7 +340,7 @@
                                         </button>
                                     </div>
                                     <span class="text-[11px] text-gray-500 block mt-0.5">
-                                        Tarif: Rp {{ number_format($item['nominal_tagihan'] ?? 200000, 0, ',', '.') }}
+                                        Tarif: Rp {{ number_format($item['nominal_tagihan'] ?? 500000, 0, ',', '.') }}
                                     </span>
                                 </td>
 
@@ -433,7 +423,7 @@
                                 </td>
 
                                 <!-- 7. Keterangan -->
-                                <td class="py-3.5 px-3 align-middle max-w-[160px]">
+                                <td class="py-3.5 px-3 align-middle max-w-[200px]">
                                     @if (($item['status_pnbp'] ?? '') === 'sudah_bayar')
                                         <span class="text-xs font-semibold text-emerald-700 block">
                                             Terverifikasi Lunas
@@ -443,14 +433,22 @@
                                         @endif
                                     @elseif ($item['is_expired'] ?? false)
                                         <span class="text-xs font-semibold text-rose-600 block">
-                                            Lewat SLA 14 Hari
+                                            SLA 14 Hari Kalender Terlampaui
                                         </span>
-                                        <span class="text-[11px] text-rose-500 block mt-0.5">Harus daftar ulang</span>
+                                        <span class="text-[11px] text-rose-600 font-medium block mt-0.5">
+                                            Tanggung jawab Bendahara (kelolosan verifikasi)
+                                        </span>
                                     @else
                                         <span class="text-xs font-semibold text-amber-700 block">
-                                            Sisa {{ $item['sla_hari_sisa'] ?? 14 }} hari SLA
+                                            Reminder ke Pemohon
                                         </span>
-                                        <span class="text-[11px] text-gray-500 block mt-0.5">Menunggu verifikasi</span>
+                                        @if (($item['reminder_count'] ?? 0) > 0)
+                                            <span class="text-[11px] text-amber-700/90 block mt-0.5">
+                                                Terkirim {{ $item['reminder_count'] }}x @if (!empty($item['reminder_sent_at']))({{ $item['reminder_sent_at'] }})@endif
+                                            </span>
+                                        @else
+                                            <span class="text-[11px] text-gray-500 block mt-0.5">Belum ada reminder terkirim</span>
+                                        @endif
                                     @endif
                                 </td>
 
@@ -467,6 +465,19 @@
                                                 <span>Perbarui</span>
                                             </button>
                                         @else
+                                            <!-- Tombol Kirim Reminder ke Pemohon -->
+                                            <form method="POST" action="{{ route('bendahara.verifikasi.reminder', $item['id']) }}" class="inline">
+                                                @csrf
+                                                <button type="submit"
+                                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50/90 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition cursor-pointer"
+                                                        title="Kirim reminder pembayaran ke email &amp; akun pemohon">
+                                                    <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+                                                    </svg>
+                                                    <span>{{ ($item['reminder_count'] ?? 0) > 0 ? 'Reminder Lagi' : 'Kirim Reminder' }}</span>
+                                                </button>
+                                            </form>
+
                                             <!-- Tombol Cek Web Billing AHU Online -->
                                             <a href="https://ahu.go.id/billing/voucher"
                                                target="_blank"
@@ -640,10 +651,20 @@
                                 </div>
                                 <div class="sm:col-span-3 sm:text-right">
                                     <span class="text-[10px] text-slate-400 block font-medium">Tarif PNBP</span>
-                                    <span class="font-bold text-slate-900 block mt-0.5" x-text="'Rp ' + Number(selectedItem ? selectedItem.nominal_tagihan || 200000 : 200000).toLocaleString('id-ID')"></span>
+                                    <span class="font-bold text-slate-900 block mt-0.5" x-text="'Rp ' + Number(selectedItem ? selectedItem.nominal_tagihan || 500000 : 500000).toLocaleString('id-ID')"></span>
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Peringatan Tanggung Jawab Bendahara Jika SLA 14 Hari Kalender Terlampaui -->
+                        <template x-if="selectedItem?.is_expired">
+                            <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-900 space-y-1">
+                                <p class="font-bold text-rose-800">SLA 14 Hari Kalender Terlampaui</p>
+                                <p class="leading-relaxed">
+                                    Permohonan ini melewati 14 hari kalender tanpa verifikasi status pembayaran. Kelolosan ini menjadi <strong>tanggung jawab Bendahara</strong> dan permohonan tetap dapat diverifikasi tanpa pendaftaran ulang oleh pemohon.
+                                </p>
+                            </div>
+                        </template>
 
                         <!-- Unggah Screenshot / Bukti Cek Web Billing AHU -->
                         <div>
@@ -865,7 +886,7 @@
                         </p>
                         <template x-if="selectedItem?.is_expired">
                             <div class="p-3 rounded-xl bg-rose-100/80 border border-rose-300 text-rose-900 font-semibold text-xs leading-relaxed">
-                                ⚠️ <strong>Status Batal Otomatis:</strong> Batas 14 hari telah terlampaui. Kode billing kadaluarsa dan pemohon <strong>harus melakukan registrasi ulang</strong>.
+                                ⚠️ <strong>Tanggung Jawab Bendahara:</strong> Batas 14 hari kalender telah terlampaui tanpa verifikasi bayar atau belum bayar. Kelolosan verifikasi ini menjadi <strong>tanggung jawab Bendahara</strong>.
                             </div>
                         </template>
                     </div>

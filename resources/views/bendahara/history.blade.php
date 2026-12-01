@@ -72,9 +72,6 @@
                     <span class="text-xs font-bold text-gray-800 mt-1 block">
                         Total Penerimaan PNBP
                     </span>
-                    <span class="text-[11px] font-semibold text-emerald-600 block truncate">
-                        Telah Disetor ke Kas Negara
-                    </span>
                 </div>
             </div>
 
@@ -91,9 +88,6 @@
                     <span class="text-xs font-bold text-gray-800 mt-1 block">
                         Total Transaksi Terverifikasi
                     </span>
-                    <span class="text-[11px] font-semibold text-blue-600 block truncate">
-                        Status Lunas 100%
-                    </span>
                 </div>
             </div>
 
@@ -109,9 +103,6 @@
                     </span>
                     <span class="text-xs font-bold text-gray-800 mt-1 block">
                         Kelengkapan Bukti Voucher
-                    </span>
-                    <span class="text-[11px] font-semibold text-purple-600 block truncate">
-                        Tervalidasi Simponi
                     </span>
                 </div>
             </div>

@@ -26,6 +26,13 @@ class AuthenticatedSessionController extends Controller
     {
         $user = $request->validateCredentials();
 
+        if (! $user->requiresGoogle2fa()) {
+            Auth::login($user, $request->boolean('remember'));
+            $request->session()->regenerate();
+
+            return redirect()->intended(route('dashboard', absolute: false));
+        }
+
         $request->session()->put([
             '2fa:user_id' => $user->id,
             '2fa:remember' => $request->boolean('remember'),

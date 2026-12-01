@@ -26,7 +26,7 @@ trait HandlesPendingTwoFactorLogin
 
         $user = User::find($userId);
 
-        if (! $user) {
+        if (! $user || ! $user->requiresGoogle2fa()) {
             $this->clearPendingTwoFactorSession($request);
 
             return null;

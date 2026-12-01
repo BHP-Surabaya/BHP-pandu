@@ -875,8 +875,9 @@
                 </form>
             </div>
 
-            <!-- Google Authenticator (2FA) Setup / Management -->
-            <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden max-w-2xl"
+            @if ($user->requiresGoogle2fa())
+                <!-- Google Authenticator (2FA) Setup / Management -->
+                <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden max-w-2xl"
                  x-data="{ showReset2fa: @js($errors->hasBag('twoFactorReset')), copied2fa: false }">
                 <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between gap-3">
                     <div>
@@ -1040,6 +1041,7 @@
                     @endif
                 </div>
             </div>
+            @endif
         </div>
 
         <!-- ================= TAB 3: PENGATURAN & HAPUS AKUN ================= -->

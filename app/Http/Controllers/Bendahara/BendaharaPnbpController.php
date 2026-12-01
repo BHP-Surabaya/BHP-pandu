@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Bendahara;
 
 use App\Http\Controllers\Controller;
+use App\Mail\PnbpPaymentReminderMail;
 use App\Models\Permohonan;
 use App\Models\Voucher;
 use App\Services\AuditLogger;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -48,21 +51,22 @@ class BendaharaPnbpController extends Controller
 
         $pnbpList = $permohonans->map(function (Permohonan $item) {
             $voucher = $item->voucher;
+            $statusPnbp = $voucher?->status_pembayaran ?? 'belum_bayar';
+            if ($statusPnbp === 'lunas') {
+                $statusPnbp = 'sudah_bayar';
+            }
+
             $created = $item->created_at ?? now();
-            $hariBerjalan = max(1, (int) $created->diffInDays(now()) + 1);
+            $hariBerjalan = max(1, (int) $created->copy()->startOfDay()->diffInDays(now()->startOfDay()) + 1);
             $sisaHari = max(0, 14 - $hariBerjalan);
-            $isExpired = $hariBerjalan > 14;
+            $isExpired = $statusPnbp !== 'sudah_bayar' && $hariBerjalan > 14;
+            $reminderCount = (int) ($voucher?->reminder_count ?? 0);
 
             $slaStatus = 'normal';
             if ($isExpired) {
                 $slaStatus = 'expired';
-            } elseif ($hariBerjalan >= 10) {
+            } elseif ($statusPnbp !== 'sudah_bayar' && $hariBerjalan >= 10) {
                 $slaStatus = 'warning';
-            }
-
-            $statusPnbp = $voucher?->status_pembayaran ?? 'belum_bayar';
-            if ($statusPnbp === 'lunas') {
-                $statusPnbp = 'sudah_bayar';
             }
 
             return [
@@ -74,7 +78,7 @@ class BendaharaPnbpController extends Controller
                 'tanggal_masuk' => $created->translatedFormat('d M Y'),
                 'tanggal_masuk_iso' => $created->format('Y-m-d'),
                 'status_pnbp' => $statusPnbp,
-                'nominal_tagihan' => (int) ($voucher?->nominal ?: 200000),
+                'nominal_tagihan' => Voucher::resolveNominal($voucher),
                 'nomor_voucher' => $voucher?->nomor_voucher ?? '-',
                 'ntpn' => $voucher?->ntpn,
                 'tanggal_bayar_iso' => $voucher?->tanggal_bayar ? Carbon::parse($voucher->tanggal_bayar)->format('Y-m-d') : null,
@@ -84,7 +88,13 @@ class BendaharaPnbpController extends Controller
                 'sla_hari_sisa' => $sisaHari,
                 'sla_status' => $slaStatus,
                 'is_expired' => $isExpired,
-                'keterangan_sla' => $isExpired ? 'SLA 14 Hari Terlampaui.' : ($statusPnbp === 'sudah_bayar' ? 'Telah diverifikasi lunas.' : "Sisa waktu {$sisaHari} hari untuk pelunasan billing Simponi."),
+                'reminder_count' => $reminderCount,
+                'reminder_sent_at' => $voucher?->reminder_sent_at ? $voucher->reminder_sent_at->translatedFormat('d M Y, H.i').' WIB' : null,
+                'keterangan_sla' => $isExpired
+                    ? 'SLA 14 hari kalender terlampaui — menjadi tanggung jawab Bendahara.'
+                    : ($statusPnbp === 'sudah_bayar'
+                        ? 'Telah diverifikasi lunas.'
+                        : ($reminderCount > 0 ? "Reminder terkirim ({$reminderCount}x) ke pemohon." : 'Perlu reminder pembayaran ke pemohon.')),
             ];
         })->all();
 
@@ -137,6 +147,16 @@ class BendaharaPnbpController extends Controller
     }
 
     /**
+     * Resolve Permohonan by numeric ID or legacy 'db_' prefixed ID.
+     */
+    private function findPermohonanByRawId(string|int $id, array $with = ['voucher']): Permohonan
+    {
+        $cleanId = (int) str_replace('db_', '', (string) $id);
+
+        return Permohonan::with($with)->findOrFail($cleanId);
+    }
+
+    /**
      * Proses tindak lanjut verifikasi PNBP (unggah bukti/screenshot web billing AHU atau input NTPN opsional).
      */
     public function tindakLanjut(Request $request, string|int $id): RedirectResponse
@@ -149,8 +169,7 @@ class BendaharaPnbpController extends Controller
             'file_voucher' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ]);
 
-        $cleanId = (int) str_replace('db_', '', (string) $id);
-        $permohonan = Permohonan::with('voucher')->findOrFail($cleanId);
+        $permohonan = $this->findPermohonanByRawId($id, ['voucher']);
         $voucher = $permohonan->voucher;
 
         $filePath = null;
@@ -168,7 +187,7 @@ class BendaharaPnbpController extends Controller
         if (! empty($validated['ntpn'])) {
             $voucher->ntpn = strtoupper(trim($validated['ntpn']));
         }
-        $voucher->nominal = (int) ($validated['nominal'] ?? $voucher->nominal ?? 200000);
+        $voucher->nominal = (int) ($validated['nominal'] ?? ($voucher->nominal ?: Voucher::DEFAULT_TARIF_PNBP));
         $voucher->tanggal_bayar = $validated['tanggal_bayar'] ?? $voucher->tanggal_bayar ?? now()->toDateString();
         $voucher->status_pembayaran = 'lunas';
         if ($filePath) {
@@ -195,6 +214,72 @@ class BendaharaPnbpController extends Controller
 
         return redirect()->route('bendahara.verifikasi.index')
             ->with('success', "Verifikasi PNBP layanan {$permohonan->nomor_permohonan} berhasil disimpan!".($voucher->ntpn ? " NTPN: {$voucher->ntpn}." : ''));
+    }
+
+    /**
+     * Kirim reminder pembayaran PNBP ke email & akun pemohon.
+     */
+    public function sendReminder(Request $request, string|int $id): RedirectResponse
+    {
+        $permohonan = $this->findPermohonanByRawId($id, ['user', 'pewasiat', 'voucher']);
+        $voucher = $permohonan->voucher;
+
+        if ($voucher?->isLunas()) {
+            return redirect()->route('bendahara.verifikasi.index')
+                ->with('error', "Permohonan {$permohonan->nomor_permohonan} sudah berstatus lunas.");
+        }
+
+        if (! $voucher) {
+            $voucher = Voucher::create([
+                'permohonan_id' => $permohonan->id,
+                'nomor_voucher' => 'VCH-'.date('Ymd').'-'.str_pad((string) $permohonan->id, 4, '0', STR_PAD_LEFT),
+                'nominal' => Voucher::DEFAULT_TARIF_PNBP,
+                'status_pembayaran' => 'belum_bayar',
+            ]);
+        }
+
+        $nominalTagihan = Voucher::resolveNominal($voucher);
+        $nomorLayanan = $permohonan->nomor_permohonan ?: ('W15.AHU-'.str_pad((string) $permohonan->id, 5, '0', STR_PAD_LEFT));
+        $namaPemohon = $permohonan->user?->name ?? 'Pemohon';
+        $namaPewasiat = $permohonan->pewasiat?->nama_lengkap ?? '-';
+
+        if (! empty($permohonan->user?->email)) {
+            try {
+                Mail::to($permohonan->user->email)->send(new PnbpPaymentReminderMail(
+                    nomorLayanan: $nomorLayanan,
+                    nomorVoucher: $voucher->nomor_voucher ?: '-',
+                    namaPemohon: $namaPemohon,
+                    namaPewasiat: $namaPewasiat,
+                    nominalTagihan: $nominalTagihan,
+                ));
+            } catch (\Throwable $e) {
+                Log::warning("Gagal mengirim email reminder PNBP untuk {$nomorLayanan}: {$e->getMessage()}");
+            }
+        }
+
+        $voucher->forceFill([
+            'nominal' => $nominalTagihan,
+            'reminder_sent_at' => now(),
+            'reminder_count' => (int) ($voucher->reminder_count ?? 0) + 1,
+        ])->save();
+
+        $bendahara = $request->user();
+        AuditLogger::log(
+            action: 'kirim_reminder_pnbp',
+            permohonan: $permohonan,
+            description: "Bendahara {$bendahara->name} mengirim reminder pembayaran PNBP ke pemohon {$namaPemohon} untuk permohonan {$nomorLayanan}.",
+            resource: $voucher,
+            details: [
+                'reminder_count' => $voucher->reminder_count,
+                'recipient_email' => $permohonan->user?->email,
+                'nominal' => $nominalTagihan,
+            ]
+        );
+
+        $emailTarget = $permohonan->user?->email ? " ({$permohonan->user->email})" : '';
+
+        return redirect()->route('bendahara.verifikasi.index')
+            ->with('success', "Reminder pembayaran PNBP berhasil dikirim ke {$namaPemohon}{$emailTarget} dan ditampilkan di akun pemohon.");
     }
 
     /**
@@ -225,7 +310,7 @@ class BendaharaPnbpController extends Controller
                 'nama_pewasiat' => $item->pewasiat?->nama_lengkap ?? 'Pewasiat',
                 'tanggal_masuk' => $item->created_at?->translatedFormat('d M Y') ?? now()->translatedFormat('d M Y'),
                 'ntpn' => $voucher?->ntpn ?? '-',
-                'nominal' => (int) ($voucher?->nominal ?: 200000),
+                'nominal' => Voucher::resolveNominal($voucher),
                 'tanggal_bayar' => $voucher?->tanggal_bayar ? Carbon::parse($voucher->tanggal_bayar)->translatedFormat('d M Y') : '-',
                 'tanggal_bayar_iso' => $tanggalBayarIso,
                 'tanggal_verifikasi' => $voucher?->updated_at?->translatedFormat('d M Y, H.i').' WIB' ?? '-',
@@ -309,7 +394,7 @@ class BendaharaPnbpController extends Controller
                     $item->user?->name ?? 'Pemohon',
                     $item->pewasiat?->nama_lengkap ?? 'Pewasiat',
                     $item->voucher?->ntpn ?? '-',
-                    $item->voucher?->nominal ?? 200000,
+                    Voucher::resolveNominal($item->voucher),
                     $item->voucher?->tanggal_bayar ?? '-',
                     'Lunas',
                 ]);

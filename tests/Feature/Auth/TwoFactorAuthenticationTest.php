@@ -146,4 +146,69 @@ class TwoFactorAuthenticationTest extends TestCase
         $user->refresh();
         $this->assertSame($resetSecret, $user->google2fa_secret);
     }
+
+    public function test_bhp_staff_roles_bypass_google_authenticator_during_login(): void
+    {
+        $service = app(GoogleAuthenticatorService::class);
+        $staffRoles = [
+            'petugas',
+            'kurator_pertama',
+            'kurator_muda',
+            'kurator_madya',
+            'kasi',
+            'kepala_bhp',
+            'bendahara',
+            'master_admin',
+        ];
+
+        foreach ($staffRoles as $index => $role) {
+            $hasSecret = $index % 2 === 0;
+            $staff = User::factory()->create([
+                'role' => $role,
+                'email' => "{$role}@pandubhp.go.id",
+                'google2fa_secret' => $hasSecret ? $service->generateSecret() : null,
+                'google2fa_enabled_at' => $hasSecret ? now() : null,
+            ]);
+
+            $response = $this->post('/login', [
+                'email' => $staff->email,
+                'password' => 'password',
+            ]);
+
+            $this->assertAuthenticatedAs($staff);
+            $response->assertRedirect(route('dashboard', absolute: false));
+            $this->assertFalse(session()->has('2fa:user_id'));
+
+            $this->post('/logout');
+            $this->assertGuest();
+        }
+    }
+
+    public function test_bhp_staff_profile_hides_and_forbids_google_authenticator_endpoints(): void
+    {
+        $service = app(GoogleAuthenticatorService::class);
+        $staff = User::factory()->create([
+            'role' => 'bendahara',
+            'email' => 'bendahara@pandubhp.go.id',
+        ]);
+
+        $profilePage = $this->actingAs($staff)->get(route('profile.edit', ['tab' => 'security']));
+        $profilePage->assertOk();
+        $profilePage->assertDontSee('Autentikasi Dua Faktor (Google Authenticator)');
+        $this->assertFalse(session()->has('profile:2fa_enable_secret'));
+        $this->assertFalse(session()->has('profile:2fa_reset_secret'));
+
+        $code = $service->getCurrentCode($service->generateSecret());
+
+        $this->actingAs($staff)
+            ->post(route('profile.two-factor.enable'), ['code' => $code])
+            ->assertForbidden();
+
+        $this->actingAs($staff)
+            ->post(route('profile.two-factor.reset'), [
+                'current_password' => 'password',
+                'code' => $code,
+            ])
+            ->assertForbidden();
+    }
 }

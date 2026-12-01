@@ -266,6 +266,15 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Determine whether the user must verify login with Google Authenticator.
+     * Internal BHP staff accounts do not require Google Authenticator.
+     */
+    public function requiresGoogle2fa(): bool
+    {
+        return ! $this->isBhpStaff();
+    }
+
+    /**
      * Check if the user has Google Authenticator 2FA enabled and confirmed.
      */
     public function hasGoogle2faEnabled(): bool

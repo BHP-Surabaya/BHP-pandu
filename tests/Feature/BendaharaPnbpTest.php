@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Bendahara\BendaharaPnbpController;
+use App\Mail\PnbpPaymentReminderMail;
 use App\Models\Permohonan;
 use App\Models\Pewasiat;
 use App\Models\User;
 use App\Models\Voucher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -77,7 +79,7 @@ class BendaharaPnbpTest extends TestCase
             'permohonan_id' => $permohonan->id,
             'nomor_voucher' => 'AHU-001008002-99887766',
             'status_pembayaran' => 'belum_bayar',
-            'nominal' => 200000,
+            'nominal' => 500000,
         ]);
 
         $response = $this->actingAs($bendahara)->get(route('bendahara.verifikasi.index'));
@@ -87,6 +89,13 @@ class BendaharaPnbpTest extends TestCase
         $response->assertSee('Daftar Antrean Verifikasi PNBP');
         $response->assertSee('Sudah Bayar');
         $response->assertSee('Belum Bayar');
+        $response->assertSee('Reminder ke Pemohon');
+        $response->assertSee('SLA Terlampaui');
+        $response->assertSee('Tanggung Jawab Bendahara');
+        $response->assertDontSee('Batas SLA 14 Hari');
+        $response->assertDontSee('Harus Daftar Ulang');
+        $response->assertSee('Rp 500.000');
+        $response->assertSee('Kirim Reminder');
         $response->assertSee('AHU-001008002-99887766');
         $response->assertSee('Nomor Layanan');
         $response->assertSee('Voucher PNBP');
@@ -162,14 +171,14 @@ class BendaharaPnbpTest extends TestCase
             'permohonan_id' => $permohonan->id,
             'nomor_voucher' => 'VCH-TEST-00099',
             'status_pembayaran' => 'belum_bayar',
-            'nominal' => 200000,
+            'nominal' => 500000,
         ]);
 
         $file = UploadedFile::fake()->create('bukti_voucher.pdf', 500, 'application/pdf');
 
         $payload = [
             'ntpn' => '261023B999888777',
-            'nominal' => 200000,
+            'nominal' => 500000,
             'tanggal_bayar' => '2026-10-23',
             'file_voucher' => $file,
             'catatan' => 'Verifikasi PNBP sukses melalui Simponi BNI.',
@@ -184,7 +193,7 @@ class BendaharaPnbpTest extends TestCase
         $voucher->refresh();
         $this->assertSame('lunas', $voucher->status_pembayaran);
         $this->assertSame('261023B999888777', $voucher->ntpn);
-        $this->assertSame(200000, $voucher->nominal);
+        $this->assertSame(500000, $voucher->nominal);
         $this->assertNotNull($voucher->file_voucher);
     }
 
@@ -221,7 +230,7 @@ class BendaharaPnbpTest extends TestCase
 
         $voucher->refresh();
         $this->assertSame('lunas', $voucher->status_pembayaran);
-        $this->assertSame(200000, $voucher->nominal);
+        $this->assertSame(500000, $voucher->nominal);
         $this->assertNotNull($voucher->tanggal_bayar);
         $this->assertNotNull($voucher->file_voucher);
     }
@@ -260,11 +269,107 @@ class BendaharaPnbpTest extends TestCase
             'permohonan_id' => $permohonan->id,
             'nomor_voucher' => 'VCH-TEST-00099',
             'status_pembayaran' => 'belum_bayar',
-            'nominal' => 200000,
+            'nominal' => 500000,
         ]);
 
         $count = BendaharaPnbpController::getPendingCount();
 
         $this->assertSame(1, $count);
+    }
+
+    public function test_unverified_permohonan_exceeding_14_calendar_days_is_marked_bendahara_responsibility(): void
+    {
+        $bendahara = $this->createBendaharaUser();
+        $pemohon = $this->createPemohonUser();
+
+        $overdue = Permohonan::create([
+            'user_id' => $pemohon->id,
+            'nomor_permohonan' => 'WST-20261101-OVERDUE',
+            'status' => 'menunggu_verifikasi',
+        ]);
+        $overdue->forceFill(['created_at' => now()->subDays(14)])->save();
+        Voucher::create([
+            'permohonan_id' => $overdue->id,
+            'nomor_voucher' => 'VCH-OVERDUE-001',
+            'status_pembayaran' => 'belum_bayar',
+        ]);
+
+        $paidOld = Permohonan::create([
+            'user_id' => $pemohon->id,
+            'nomor_permohonan' => 'WST-20261101-PAID',
+            'status' => 'menunggu_verifikasi',
+        ]);
+        $paidOld->forceFill(['created_at' => now()->subDays(20)])->save();
+        Voucher::create([
+            'permohonan_id' => $paidOld->id,
+            'nomor_voucher' => 'VCH-PAID-001',
+            'status_pembayaran' => 'lunas',
+            'nominal' => 500000,
+        ]);
+
+        $response = $this->actingAs($bendahara)->get(route('bendahara.verifikasi.index', ['status' => 'kadaluarsa']));
+
+        $response->assertOk();
+        $response->assertSee('WST-20261101-OVERDUE');
+        $response->assertDontSee('WST-20261101-PAID');
+        $response->assertSee('SLA 14 Hari Kalender Terlampaui');
+        $response->assertSee('Tanggung jawab Bendahara (kelolosan verifikasi)');
+        $response->assertViewHas('stats', function (array $stats): bool {
+            return ($stats['kadaluarsa'] ?? 0) === 1
+                && ($stats['sudah_bayar'] ?? 0) === 1
+                && ($stats['belum_bayar'] ?? 0) === 0;
+        });
+    }
+
+    public function test_bendahara_can_send_payment_reminder_email_and_show_banner_for_pemohon(): void
+    {
+        Mail::fake();
+
+        $bendahara = $this->createBendaharaUser();
+        $pemohon = $this->createPemohonUser();
+
+        $permohonan = Permohonan::create([
+            'user_id' => $pemohon->id,
+            'nomor_permohonan' => 'WST-20261201-REMIND',
+            'status' => 'menunggu_verifikasi',
+        ]);
+        $this->createPewasiat($permohonan->id, 'Alm. Uji Reminder');
+
+        $voucher = Voucher::create([
+            'permohonan_id' => $permohonan->id,
+            'nomor_voucher' => 'AHU-001008002-11223344',
+            'status_pembayaran' => 'belum_bayar',
+        ]);
+
+        $response = $this->actingAs($bendahara)
+            ->post(route('bendahara.verifikasi.reminder', $permohonan->id));
+
+        $response->assertRedirect(route('bendahara.verifikasi.index'));
+        $response->assertSessionHas('success');
+
+        Mail::assertSent(PnbpPaymentReminderMail::class, function (PnbpPaymentReminderMail $mail) use ($pemohon): bool {
+            return $mail->hasTo($pemohon->email)
+                && $mail->nominalTagihan === 500000
+                && $mail->nomorLayanan === 'WST-20261201-REMIND';
+        });
+
+        $voucher->refresh();
+        $this->assertSame(1, $voucher->reminder_count);
+        $this->assertNotNull($voucher->reminder_sent_at);
+        $this->assertSame(500000, $voucher->nominal);
+
+        $bendaharaPage = $this->actingAs($bendahara)->get(route('bendahara.verifikasi.index'));
+        $bendaharaPage->assertSee('Terkirim 1x');
+        $bendaharaPage->assertSee('Reminder Lagi');
+
+        $pemohonDashboard = $this->actingAs($pemohon)->get(route('dashboard'));
+        $pemohonDashboard->assertOk();
+        $pemohonDashboard->assertSee('Reminder Pembayaran PNBP dari Bendahara BHP');
+        $pemohonDashboard->assertSee('WST-20261201-REMIND');
+        $pemohonDashboard->assertSee('Rp 500.000');
+
+        $pemohonHistory = $this->actingAs($pemohon)->get(route('permohonan.index'));
+        $pemohonHistory->assertOk();
+        $pemohonHistory->assertSee('Reminder Pembayaran PNBP dari Bendahara BHP');
     }
 }
