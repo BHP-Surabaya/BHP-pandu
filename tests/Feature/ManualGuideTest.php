@@ -26,7 +26,11 @@ class ManualGuideTest extends TestCase
         $response->assertOk()
             ->assertSee('Panduan Penggunaan Aplikasi')
             ->assertSee('Manual Guide')
+            ->assertSee('Pembukaan Wasiat Tertutup')
+            ->assertSee('SIMPADHU AHU')
             ->assertSee('Tahap 1')
-            ->assertSee('Histori Permohonan');
+            ->assertSee('Histori Permohonan')
+            ->assertSee('Perlu Revisi')
+            ->assertSee('masih dalam pengembangan');
     }
 }
