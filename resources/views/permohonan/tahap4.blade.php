@@ -442,7 +442,7 @@
                             <h3 class="text-base font-bold text-[#071d40]">
                                 Tahap 2: Berkas Dokumen Persyaratan
                             </h3>
-                            <p class="text-xs text-gray-500">Kelengkapan dokumen fisik yang telah diunggah dalam format PDF/Gambar</p>
+                            <p class="text-xs text-gray-500">Kelengkapan dokumen fisik yang telah diunggah dalam format PDF</p>
                         </div>
                     </div>
                     <a href="{{ route('permohonan.tahap2', $permohonan->id) }}" class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md border border-blue-200 bg-white hover:bg-blue-50 text-[#0066cc] transition print:hidden">
@@ -457,7 +457,7 @@
                             'surat_kuasa' => [
                                 'label' => 'Surat Kuasa',
                                 'desc' => 'Surat Kuasa dari pasangan atau anak pewasiat kepada pemohon',
-                                'required' => false
+                                'required' => true
                             ],
                             'akta_kematian' => [
                                 'label' => 'Akta Kematian Pewasiat',
@@ -477,12 +477,12 @@
                             'buku_nikah' => [
                                 'label' => 'Akta Perkawinan / Buku Nikah',
                                 'desc' => 'Akta Perkawinan atau Buku Nikah pewasiat',
-                                'required' => false
+                                'required' => true
                             ],
                             'akta_lahir_ktp_kk' => [
                                 'label' => 'Akta Lahir, KTP dan KK',
                                 'desc' => 'Akta Lahir, KTP dan KK Pasangan dan anak Pewasiat',
-                                'required' => false
+                                'required' => true
                             ],
                             'dokumen_lainnya' => [
                                 'label' => 'Dokumen Lainnya',
@@ -679,8 +679,8 @@
                         <button type="button" 
                                 @click="openModal()"
                                 class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 bg-[#0b2942] hover:bg-[#081f33] active:bg-[#051522] text-white font-extrabold text-sm rounded-xl shadow-md hover:shadow-lg transition duration-150 cursor-pointer">
-                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
                             </svg>
                             <span>Kirim Permohonan Sekarang</span>
                         </button>
@@ -785,8 +785,8 @@
                                     <!-- Normal State -->
                                     <template x-if="!isSubmitting">
                                         <div class="inline-flex items-center gap-2">
-                                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
                                             </svg>
                                             <span>Ya, Kirim Permohonan</span>
                                         </div>

@@ -181,7 +181,7 @@ class AuditTrailTest extends TestCase
         [$permohonan] = $this->createPermohonanWithDokumen($pemohon);
 
         $response = $this->actingAs($kasi)->post(route('kasi.disposisi', $permohonan->id), [
-            'pic' => ['Kurator Muda Lutfy, S.H.'],
+            'pic' => ['Iman', 'Lutfy', 'Inara'],
             'prioritas' => 'biasa',
             'catatan' => 'Mohon ditelaah.',
         ]);

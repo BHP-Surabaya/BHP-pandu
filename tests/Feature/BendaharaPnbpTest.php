@@ -95,7 +95,7 @@ class BendaharaPnbpTest extends TestCase
         $response->assertDontSee('Batas SLA 14 Hari');
         $response->assertDontSee('Harus Daftar Ulang');
         $response->assertSee('Rp 500.000');
-        $response->assertSee('Kirim Reminder');
+        $response->assertDontSee('Kirim Reminder');
         $response->assertSee('AHU-001008002-99887766');
         $response->assertSee('Nomor Layanan');
         $response->assertSee('Voucher PNBP');
@@ -106,6 +106,10 @@ class BendaharaPnbpTest extends TestCase
         $response->assertSee('Cek AHU');
         $response->assertSee('openTindakLanjutModal', false);
         $response->assertSee('Verifikasi');
+        $response->assertSee('Status Hasil Cek Web Billing AHU');
+        $response->assertSee('Nomor Transaksi Penerimaan Negara (NTPN)');
+        $response->assertSee('Lanjutkan Layanan ke KASI');
+        $response->assertSee('Reminder ke Pemohon');
         $response->assertViewHas('stats', function (array $stats): bool {
             return ($stats['total_verifikasi'] ?? 0) === 1
                 && ($stats['belum_bayar'] ?? 0) === 1;
@@ -360,7 +364,7 @@ class BendaharaPnbpTest extends TestCase
 
         $bendaharaPage = $this->actingAs($bendahara)->get(route('bendahara.verifikasi.index'));
         $bendaharaPage->assertSee('Terkirim 1x');
-        $bendaharaPage->assertSee('Reminder Lagi');
+        $bendaharaPage->assertDontSee('Reminder Lagi');
 
         $pemohonDashboard = $this->actingAs($pemohon)->get(route('dashboard'));
         $pemohonDashboard->assertOk();
@@ -371,5 +375,82 @@ class BendaharaPnbpTest extends TestCase
         $pemohonHistory = $this->actingAs($pemohon)->get(route('permohonan.index'));
         $pemohonHistory->assertOk();
         $pemohonHistory->assertSee('Reminder Pembayaran PNBP dari Bendahara BHP');
+    }
+
+    public function test_bendahara_can_upload_unpaid_ahu_screenshot_and_send_reminder_without_advancing_to_kasi(): void
+    {
+        Storage::fake('local');
+        Mail::fake();
+
+        $bendahara = $this->createBendaharaUser();
+        $pemohon = $this->createPemohonUser();
+        $kasi = User::factory()->create([
+            'role' => 'kasi',
+            'email_verified_at' => now(),
+        ]);
+
+        $permohonan = Permohonan::create([
+            'user_id' => $pemohon->id,
+            'nomor_permohonan' => 'WST-20261202-UNPAID',
+            'status' => 'menunggu_verifikasi',
+        ]);
+        $this->createPewasiat($permohonan->id, 'Alm. Belum Bayar');
+
+        $voucher = Voucher::create([
+            'permohonan_id' => $permohonan->id,
+            'nomor_voucher' => 'AHU-001008002-00001111',
+            'status_pembayaran' => 'belum_bayar',
+        ]);
+
+        $unpaidScreenshot = UploadedFile::fake()->image('ss_ahu_belum_bayar.png');
+
+        $response = $this->actingAs($bendahara)
+            ->post(route('bendahara.verifikasi.tindak-lanjut', $permohonan->id), [
+                'status_pembayaran' => 'belum_bayar',
+                'file_voucher' => $unpaidScreenshot,
+            ]);
+
+        $response->assertRedirect(route('bendahara.verifikasi.index'));
+        $response->assertSessionHas('success');
+
+        $voucher->refresh();
+        $this->assertSame('belum_bayar', $voucher->status_pembayaran);
+        $this->assertSame(1, $voucher->reminder_count);
+        $this->assertNotNull($voucher->file_voucher);
+        Storage::disk('local')->assertExists($voucher->file_voucher);
+
+        // Permohonan must NOT appear in KASI queue while still belum_bayar
+        $this->actingAs($kasi)
+            ->get(route('kasi.dashboard'))
+            ->assertOk()
+            ->assertDontSee('WST-20261202-UNPAID');
+
+        // Once Bendahara switches to Sudah Bayar with NTPN + SS, it continues to KASI
+        $paidScreenshot = UploadedFile::fake()->image('ss_ahu_sudah_bayar.png');
+
+        $this->actingAs($bendahara)
+            ->post(route('bendahara.verifikasi.tindak-lanjut', $permohonan->id), [
+                'status_pembayaran' => 'sudah_bayar',
+                'ntpn' => '261202B123456789',
+                'file_voucher' => $paidScreenshot,
+            ])
+            ->assertRedirect(route('bendahara.verifikasi.index'))
+            ->assertSessionHas('success');
+
+        $voucher->refresh();
+        $this->assertSame('lunas', $voucher->status_pembayaran);
+        $this->assertSame('261202B123456789', $voucher->ntpn);
+        Storage::disk('local')->assertExists($voucher->file_voucher);
+
+        $this->actingAs($kasi)
+            ->get(route('kasi.dashboard'))
+            ->assertOk()
+            ->assertSee('WST-20261202-UNPAID');
+
+        $this->actingAs($bendahara)
+            ->get(route('bendahara.verifikasi.index'))
+            ->assertOk()
+            ->assertSee('261202B123456789')
+            ->assertDontSee('Perbarui');
     }
 }

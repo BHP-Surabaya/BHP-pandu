@@ -244,6 +244,8 @@ class PermohonanWasiatTest extends TestCase
         $response->assertSee('Akta Perkawinan / Buku Nikah pewasiat');
         $response->assertSee('Akta Lahir, KTP dan KK Pasangan dan anak Pewasiat');
         $response->assertSee('Dokumen lainnya');
+        $response->assertSee('accept=".pdf,application/pdf"', false);
+        $this->assertSame(7, substr_count($response->getContent(), '<span>Belum Diunggah</span>'));
     }
 
     public function test_user_cannot_view_other_users_tahap_2(): void
@@ -275,26 +277,113 @@ class PermohonanWasiatTest extends TestCase
         $payload = [
             'surat_kuasa' => UploadedFile::fake()->create('surat_kuasa.pdf', 500, 'application/pdf'),
             'akta_kematian' => UploadedFile::fake()->create('akta_kematian.pdf', 500, 'application/pdf'),
+            'surat_keterangan_wasiat' => UploadedFile::fake()->create('surat_keterangan_wasiat.pdf', 500, 'application/pdf'),
+            'akta_penyimpanan_wasiat' => UploadedFile::fake()->create('akta_penyimpanan_wasiat.pdf', 500, 'application/pdf'),
+            'buku_nikah' => UploadedFile::fake()->create('buku_nikah.pdf', 500, 'application/pdf'),
+            'akta_lahir_ktp_kk' => UploadedFile::fake()->create('akta_lahir_ktp_kk.pdf', 500, 'application/pdf'),
         ];
 
         $response = $this->actingAs($user)->post(route('permohonan.tahap2.store', $permohonan->id), $payload);
 
         $response->assertRedirect(route('permohonan.tahap3', $permohonan->id));
 
-        $this->assertDatabaseHas('dokumens', [
-            'permohonan_id' => $permohonan->id,
-            'jenis_dokumen' => 'surat_kuasa',
-            'status' => 'diunggah',
-        ]);
-
-        $this->assertDatabaseHas('dokumens', [
-            'permohonan_id' => $permohonan->id,
-            'jenis_dokumen' => 'akta_kematian',
-            'status' => 'diunggah',
-        ]);
+        foreach (array_keys($payload) as $jenisDokumen) {
+            $this->assertDatabaseHas('dokumens', [
+                'permohonan_id' => $permohonan->id,
+                'jenis_dokumen' => $jenisDokumen,
+                'status' => 'diunggah',
+            ]);
+        }
 
         $doc = Dokumen::where('permohonan_id', $permohonan->id)->where('jenis_dokumen', 'surat_kuasa')->first();
         Storage::disk('local')->assertExists($doc->file_path);
+    }
+
+    public function test_user_cannot_continue_tahap_2_when_required_documents_are_missing(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->notaris()->create();
+        $permohonan = Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-20260907-098',
+            'status' => 'draft',
+        ]);
+
+        $response = $this->from(route('permohonan.tahap2', $permohonan->id))
+            ->actingAs($user)
+            ->post(route('permohonan.tahap2.store', $permohonan->id), [
+                'surat_kuasa' => UploadedFile::fake()->create('surat_kuasa.pdf', 500, 'application/pdf'),
+            ]);
+
+        $response->assertRedirect(route('permohonan.tahap2', $permohonan->id));
+        $response->assertSessionHasErrors([
+            'akta_kematian',
+            'surat_keterangan_wasiat',
+            'akta_penyimpanan_wasiat',
+            'buku_nikah',
+            'akta_lahir_ktp_kk',
+        ]);
+        $response->assertSessionDoesntHaveErrors(['surat_kuasa', 'dokumen_lainnya']);
+        $this->assertDatabaseCount('dokumens', 0);
+    }
+
+    public function test_user_can_continue_tahap_2_when_all_required_documents_were_already_uploaded(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->notaris()->create();
+        $permohonan = Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-20260907-097',
+            'status' => 'draft',
+        ]);
+
+        foreach (['surat_kuasa', 'akta_kematian', 'surat_keterangan_wasiat', 'akta_penyimpanan_wasiat', 'buku_nikah', 'akta_lahir_ktp_kk'] as $key) {
+            $permohonan->dokumens()->create([
+                'jenis_dokumen' => $key,
+                'file_path' => "dokumens/{$permohonan->id}/{$key}.pdf",
+                'status' => 'diunggah',
+            ]);
+        }
+
+        $response = $this->actingAs($user)->post(route('permohonan.tahap2.store', $permohonan->id), [
+            'dokumen_lainnya' => UploadedFile::fake()->create('tambahan.pdf', 300, 'application/pdf'),
+        ]);
+
+        $response->assertRedirect(route('permohonan.tahap3', $permohonan->id));
+        $this->assertDatabaseHas('dokumens', [
+            'permohonan_id' => $permohonan->id,
+            'jenis_dokumen' => 'dokumen_lainnya',
+            'status' => 'diunggah',
+        ]);
+    }
+
+    public function test_user_cannot_upload_non_pdf_documents_in_tahap_2(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->notaris()->create();
+        $permohonan = Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-20260907-099',
+            'status' => 'draft',
+        ]);
+
+        $response = $this->from(route('permohonan.tahap2', $permohonan->id))
+            ->actingAs($user)
+            ->post(route('permohonan.tahap2.store', $permohonan->id), [
+                'surat_kuasa' => UploadedFile::fake()->image('screenshot.png'),
+                'akta_kematian' => UploadedFile::fake()->image('foto.jpg'),
+                'surat_keterangan_wasiat' => UploadedFile::fake()->create('surat_keterangan_wasiat.pdf', 500, 'application/pdf'),
+                'akta_penyimpanan_wasiat' => UploadedFile::fake()->create('akta_penyimpanan_wasiat.pdf', 500, 'application/pdf'),
+                'buku_nikah' => UploadedFile::fake()->create('buku_nikah.pdf', 500, 'application/pdf'),
+                'akta_lahir_ktp_kk' => UploadedFile::fake()->create('akta_lahir_ktp_kk.pdf', 500, 'application/pdf'),
+            ]);
+
+        $response->assertRedirect(route('permohonan.tahap2', $permohonan->id));
+        $response->assertSessionHasErrors(['surat_kuasa', 'akta_kematian']);
+        $this->assertDatabaseCount('dokumens', 0);
     }
 
     public function test_user_can_view_tahap_3_guide(): void

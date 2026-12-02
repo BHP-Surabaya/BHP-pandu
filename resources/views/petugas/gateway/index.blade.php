@@ -34,7 +34,7 @@
                 <nav class="flex items-center gap-1.5 text-xs text-gray-500 mb-1">
                     <span>Gateway Layanan</span>
                     <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    <span class="text-[#0c2a55] font-semibold">Proses Barcode&amp;e-Ttd</span>
+                    <span class="text-[#0c2a55] font-semibold">Proses Barcode</span>
                 </nav>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0c2a55] tracking-tight">
                     Proses Barcode &amp; e-TTD

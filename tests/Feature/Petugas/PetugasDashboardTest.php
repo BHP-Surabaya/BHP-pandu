@@ -5,6 +5,7 @@ namespace Tests\Feature\Petugas;
 use App\Models\Permohonan;
 use App\Models\Pewasiat;
 use App\Models\User;
+use App\Services\VerifikasiChecklistService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -101,8 +102,14 @@ class PetugasDashboardTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('MENU UTAMA');
-        $response->assertSee('Verifikasi Persyaratan');
-        $response->assertSee('History Verifikasi');
+        $response->assertSeeInOrder([
+            'Verifikasi Persyaratan',
+            'History Verifikasi',
+            'Proses Barcode',
+            'History Barcode',
+        ], false);
+        $response->assertDontSee('Gateway End-Process');
+        $response->assertDontSee('Pulihkan Data Awal');
     }
 
     public function test_petugas_history_page_renders_successfully(): void
@@ -134,6 +141,18 @@ class PetugasDashboardTest extends TestCase
         $response->assertSee('Verifikasi Data Pewasiat');
         $response->assertSee('Daftar Pusat Wasiat, Ditjen AHU');
         $response->assertSee('Verifikasi data dan informasi para Ahli Waris');
+        $response->assertSeeInOrder([
+            'lg:h-[calc(100vh-3.75rem)]',
+            'grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch shrink-0',
+            'Data Input Pemohon',
+            'Dokumen Persyaratan',
+            'lg:h-[clamp(295px,40vh,410px)]',
+            'Verifikasi Data Input dan Persyaratan',
+            'lg:flex-1 lg:min-h-0 lg:overflow-y-auto',
+        ], false);
+        $response->assertSee('Keterangan Perbaikan (Poin 1.a)');
+        $response->assertSee('Kirim Permintaan Perbaikan ke Pemohon');
+        $response->assertSee('Lolos Semua (Iya) — Lanjutkan ke Kurator Muda');
     }
 
     public function test_pemohon_cannot_view_verifikasi_detail_page(): void
@@ -175,5 +194,106 @@ class PetugasDashboardTest extends TestCase
         $response->assertSee('Pindai Berkas Digital (Auto-Decode)');
         $response->assertSee('TTE DUKCAPIL VALID');
         $response->assertSee('Terapkan & Setujui Poin 2.a', false);
+    }
+
+    public function test_petugas_tindak_lanjut_with_tidak_compiles_revision_notes_for_pemohon(): void
+    {
+        $petugas = $this->createPetugasUser();
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon);
+
+        $payload = [
+            'status' => 'revisi',
+            'catatan' => 'Mohon lengkapi dalam 3 hari kerja.',
+            'p_1_a' => 'iya',
+            'p_2_a' => 'tidak',
+            'perbaikan' => [
+                'p_2_a' => 'Barcode surat kematian buram dan gagal discan.',
+            ],
+        ];
+
+        $response = $this->actingAs($petugas)->post(route('petugas.tindak-lanjut', ['id' => $permohonan->id]), $payload);
+
+        $response->assertRedirect(route('petugas.dashboard'));
+        $response->assertSessionHas('success');
+
+        $permohonan->refresh();
+        $this->assertSame('revisi', $permohonan->status);
+        $this->assertNull($permohonan->catatan_petugas);
+        $this->assertStringContainsString('Poin 2.a', (string) $permohonan->catatan_revisi);
+        $this->assertStringContainsString('Barcode surat kematian buram dan gagal discan.', (string) $permohonan->catatan_revisi);
+        $this->assertStringContainsString('Mohon lengkapi dalam 3 hari kerja.', (string) $permohonan->catatan_revisi);
+    }
+
+    public function test_petugas_tindak_lanjut_requires_keterangan_perbaikan_when_tidak_is_selected(): void
+    {
+        $petugas = $this->createPetugasUser();
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon);
+
+        $response = $this->actingAs($petugas)
+            ->from(route('petugas.verifikasi.show', ['id' => $permohonan->id]))
+            ->post(route('petugas.tindak-lanjut', ['id' => $permohonan->id]), [
+                'status' => 'revisi',
+                'p_2_a' => 'tidak',
+                'perbaikan' => [
+                    'p_2_a' => '',
+                ],
+            ]);
+
+        $response->assertRedirect(route('petugas.verifikasi.show', ['id' => $permohonan->id]));
+        $response->assertSessionHasErrors('perbaikan.p_2_a');
+    }
+
+    public function test_petugas_tindak_lanjut_rejects_approval_when_checklist_has_tidak_or_is_incomplete(): void
+    {
+        $petugas = $this->createPetugasUser();
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon);
+
+        $withTidak = $this->actingAs($petugas)->post(route('petugas.tindak-lanjut', ['id' => $permohonan->id]), [
+            'status' => 'disetujui',
+            'p_1_a' => 'tidak',
+            'perbaikan' => ['p_1_a' => 'Belum bermaterai'],
+        ]);
+        $withTidak->assertSessionHasErrors('status');
+
+        $incomplete = $this->actingAs($petugas)->post(route('petugas.tindak-lanjut', ['id' => $permohonan->id]), [
+            'status' => 'disetujui',
+            'p_1_a' => 'iya',
+            'p_1_b' => null,
+        ]);
+        $incomplete->assertSessionHasErrors('status');
+    }
+
+    public function test_petugas_tindak_lanjut_all_iya_forwards_permohonan_to_kurator_muda(): void
+    {
+        $petugas = $this->createPetugasUser();
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon);
+        $muda = User::factory()->create([
+            'name' => 'Lutfy, S.H.',
+            'role' => 'kurator_muda',
+            'email_verified_at' => now(),
+        ]);
+
+        $payload = ['status' => 'disetujui'];
+        foreach (array_keys(VerifikasiChecklistService::flatItems()) as $key) {
+            $payload[$key] = 'iya';
+        }
+
+        $response = $this->actingAs($petugas)->post(route('petugas.tindak-lanjut', ['id' => $permohonan->id]), $payload);
+
+        $response->assertRedirect(route('petugas.dashboard'));
+        $response->assertSessionHas('success');
+        $this->assertStringContainsString('Kurator Muda', (string) session('success'));
+
+        $permohonan->refresh();
+        $this->assertSame('disetujui_pertama', $permohonan->status);
+        $this->assertNull($permohonan->catatan_revisi);
+
+        $mudaPage = $this->actingAs($muda)->get(route('muda.dashboard'));
+        $mudaPage->assertOk();
+        $mudaPage->assertSee($permohonan->nomor_permohonan);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Petugas;
 use App\Http\Controllers\Controller;
 use App\Models\Permohonan;
 use App\Services\AuditLogger;
+use App\Services\VerifikasiChecklistService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -124,10 +125,7 @@ class PetugasDashboardController extends Controller
      */
     public function tindakLanjut(Request $request, string|int $id): RedirectResponse
     {
-        $validated = $request->validate([
-            'status' => ['required', 'in:disetujui,revisi,ditolak'],
-            'catatan' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $result = VerifikasiChecklistService::resolveTindakLanjut($request);
 
         $permohonan = Permohonan::findOrFail($id);
         $user = auth()->user();
@@ -135,36 +133,43 @@ class PetugasDashboardController extends Controller
         AuditLogger::log(
             action: 'verifikasi_pertama',
             permohonan: $permohonan,
-            description: "Kurator Pertama {$user->name} memverifikasi permohonan {$permohonan->nomor_permohonan} dengan status {$validated['status']}.",
+            description: "Kurator Pertama {$user->name} memverifikasi permohonan {$permohonan->nomor_permohonan} dengan status {$result['status']}.",
             resource: $permohonan,
-            details: ['status' => $validated['status'], 'catatan' => $validated['catatan'] ?? null]
+            details: [
+                'status' => $result['status'],
+                'catatan' => $result['catatan_umum'],
+                'perbaikan' => $result['perbaikan'],
+                'checklist' => $result['checklist'],
+            ]
         );
 
-        if ($validated['status'] === 'disetujui') {
+        if ($result['status'] === 'disetujui') {
             $permohonan->update([
                 'status' => 'disetujui_pertama',
                 'diverifikasi_oleh' => auth()->user()?->name ?? 'Kurator Pertama',
                 'tanggal_diverifikasi' => now(),
-                'catatan_petugas' => $validated['catatan'] ?? 'Dokumen persyaratan lengkap dan absah.',
+                'catatan_petugas' => $result['catatan_umum'] ?? 'Seluruh 13 poin persyaratan dinyatakan lengkap dan absah.',
                 'catatan_revisi' => null,
             ]);
 
-            $pesan = "Permohonan {$permohonan->nomor_permohonan} berhasil diverifikasi dan disetujui. Berkas diteruskan ke tahap disposisi Kasi.";
-        } elseif ($validated['status'] === 'revisi') {
+            $pesan = "Permohonan {$permohonan->nomor_permohonan} lolos seluruh verifikasi dan dilanjutkan ke tahap Kurator Muda.";
+        } elseif ($result['status'] === 'revisi') {
             $permohonan->update([
                 'status' => 'revisi',
                 'diverifikasi_oleh' => auth()->user()?->name ?? 'Kurator Pertama',
                 'tanggal_diverifikasi' => now(),
-                'catatan_revisi' => $validated['catatan'] ?? 'Terdapat kekurangan berkas persyaratan. Silakan periksa kembali dan unggah ulang.',
+                'catatan_petugas' => null,
+                'catatan_revisi' => $result['catatan_revisi'] ?? 'Terdapat kekurangan berkas persyaratan. Silakan periksa kembali dan unggah ulang.',
             ]);
 
-            $pesan = "Permohonan {$permohonan->nomor_permohonan} dikembalikan kepada pemohon untuk perbaikan berkas.";
+            $pesan = "Permohonan {$permohonan->nomor_permohonan} dikembalikan kepada pemohon beserta keterangan perbaikan.";
         } else {
             $permohonan->update([
                 'status' => 'ditolak',
                 'diverifikasi_oleh' => auth()->user()?->name ?? 'Kurator Pertama',
                 'tanggal_diverifikasi' => now(),
-                'catatan_revisi' => $validated['catatan'] ?? 'Permohonan ditolak karena berkas tidak memenuhi syarat hukum.',
+                'catatan_petugas' => null,
+                'catatan_revisi' => $result['catatan_revisi'] ?? 'Permohonan ditolak karena berkas tidak memenuhi syarat hukum.',
             ]);
 
             $pesan = "Permohonan {$permohonan->nomor_permohonan} telah ditolak.";

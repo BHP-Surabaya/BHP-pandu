@@ -5,20 +5,138 @@ namespace App\Http\Controllers\Kasi;
 use App\Http\Controllers\Controller;
 use App\Models\Permohonan;
 use App\Services\AuditLogger;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class KasiDashboardController extends Controller
 {
+    public const MAX_FAIRNESS_GAP = 2;
+
+    /**
+     * Daftar petugas resmi per jenjang Kurator Keperdataan.
+     *
+     * @return array<string, array{label: string, max_select: int|null, members: list<string>}>
+     */
+    public static function kuratorTiers(): array
+    {
+        return [
+            'pertama' => [
+                'label' => 'KURATOR KEPERDATAAN PERTAMA',
+                'max_select' => 1,
+                'members' => ['Iman', 'Rahmat', 'Januar'],
+            ],
+            'muda' => [
+                'label' => 'KURATOR KEPERDATAAN MUDA',
+                'max_select' => 1,
+                'members' => ['Lutfy', 'Kemal', 'Maya'],
+            ],
+            'madya' => [
+                'label' => 'KURATOR KEPERDATAAN MADYA',
+                'max_select' => 1,
+                'members' => ['Inara', 'Lisa'],
+            ],
+        ];
+    }
+
+    /**
+     * Hitung beban disposisi aktif real-time dan status pemerataan tiap petugas per jenjang.
+     *
+     * @return array{
+     *     tiers: array<string, array{
+     *         label: string,
+     *         max_select: int|null,
+     *         min_count: int,
+     *         members: list<array{name: string, tier: string, active_count: int, diff: int, is_recommended: bool, is_overloaded: bool}>
+     *     }>,
+     *     auto_team: list<string>,
+     *     member_index: array<string, array{name: string, tier: string, active_count: int, diff: int, is_recommended: bool, is_overloaded: bool}>
+     * }
+     */
+    public static function buildKuratorWorkload(): array
+    {
+        $activePicStrings = Permohonan::whereNotIn('status', ['draft', 'selesai', 'ditolak'])
+            ->whereNotNull('disposisi_pic')
+            ->pluck('disposisi_pic');
+
+        $tiers = [];
+        $autoTeam = [];
+        $memberIndex = [];
+
+        foreach (self::kuratorTiers() as $tierKey => $tierConfig) {
+            $counts = [];
+            foreach ($tierConfig['members'] as $memberName) {
+                $pattern = '/\b'.preg_quote($memberName, '/').'\b/i';
+                $counts[$memberName] = $activePicStrings->filter(
+                    fn (?string $picStr): bool => $picStr !== null && preg_match($pattern, $picStr) === 1
+                )->count();
+            }
+
+            $minCount = $counts === [] ? 0 : min($counts);
+            $members = [];
+            $pickedAuto = false;
+
+            foreach ($tierConfig['members'] as $memberName) {
+                $activeCount = $counts[$memberName] ?? 0;
+                $diff = $activeCount - $minCount;
+                $isRecommended = $activeCount === $minCount;
+
+                if ($isRecommended && ! $pickedAuto) {
+                    $autoTeam[] = $memberName;
+                    $pickedAuto = true;
+                }
+
+                $memberData = [
+                    'name' => $memberName,
+                    'tier' => $tierKey,
+                    'active_count' => $activeCount,
+                    'diff' => $diff,
+                    'is_recommended' => $isRecommended,
+                    'is_overloaded' => $diff > self::MAX_FAIRNESS_GAP,
+                ];
+
+                $members[] = $memberData;
+                $memberIndex[strtolower($memberName)] = $memberData;
+            }
+
+            $tiers[$tierKey] = [
+                'label' => $tierConfig['label'],
+                'max_select' => $tierConfig['max_select'],
+                'min_count' => $minCount,
+                'members' => $members,
+            ];
+        }
+
+        return [
+            'tiers' => $tiers,
+            'auto_team' => $autoTeam,
+            'member_index' => $memberIndex,
+        ];
+    }
+
+    /**
+     * Query layanan baru yang siap didisposisikan oleh KASI (PNBP sudah lunas atau tanpa voucher).
+     */
+    private static function perluDisposisiQuery(): Builder
+    {
+        return Permohonan::whereIn('status', ['menunggu_verifikasi', 'disetujui_pertama', 'menunggu_disposisi'])
+            ->whereNull('disposisi_pic')
+            ->where(function (Builder $query): void {
+                $query->whereDoesntHave('voucher')
+                    ->orWhereHas('voucher', function (Builder $voucherQuery): void {
+                        $voucherQuery->whereIn('status_pembayaran', ['lunas', 'sudah_bayar']);
+                    });
+            });
+    }
+
     /**
      * Hitung jumlah layanan baru yang perlu didisposisikan oleh KASI.
      */
     public static function getPerluDisposisiCount(): int
     {
-        return Permohonan::whereIn('status', ['menunggu_verifikasi', 'disetujui_pertama', 'menunggu_disposisi'])
-            ->whereNull('disposisi_pic')
-            ->count();
+        return self::perluDisposisiQuery()->count();
     }
 
     /**
@@ -27,9 +145,8 @@ class KasiDashboardController extends Controller
     public function index(Request $request): View
     {
         // 1. Layanan Baru (Belum Didisposisikan)
-        $permohonanBaru = Permohonan::with(['user', 'pewasiat'])
-            ->whereIn('status', ['menunggu_verifikasi', 'disetujui_pertama', 'menunggu_disposisi'])
-            ->whereNull('disposisi_pic')
+        $permohonanBaru = self::perluDisposisiQuery()
+            ->with(['user', 'pewasiat'])
             ->latest()
             ->get();
 
@@ -47,10 +164,14 @@ class KasiDashboardController extends Controller
             ];
         })->all();
 
-        // 2. Pemantauan SLA Aktif
+        // 2. Pemantauan SLA Aktif (hanya layanan yang sudah didisposisikan / berjalan dan belum close case)
         $permohonanSla = Permohonan::with(['user', 'pewasiat'])
             ->whereNotIn('status', ['draft', 'selesai', 'ditolak'])
-            ->latest()
+            ->where(function (Builder $query): void {
+                $query->whereNotNull('disposisi_pic')
+                    ->orWhereIn('status', ['disetujui_pertama', 'proses_muda', 'proses_madya']);
+            })
+            ->latest('tanggal_disposisi')
             ->get();
 
         $pemantauanSla = $permohonanSla->map(function (Permohonan $item) {
@@ -61,11 +182,14 @@ class KasiDashboardController extends Controller
             $level = 'normal';
             $statusLabel = 'NORMAL';
             if ($hariBerjalan > 14) {
-                $level = 'critical';
+                $level = 'danger';
                 $statusLabel = 'TERLAMBAT';
-            } elseif ($hariBerjalan >= 10) {
+            } elseif ($hariBerjalan >= 13) {
+                $level = 'danger';
+                $statusLabel = 'MENDESAK';
+            } elseif ($hariBerjalan >= 8) {
                 $level = 'warning';
-                $statusLabel = 'PERINGATAN';
+                $statusLabel = 'PERHATIAN';
             }
 
             return [
@@ -142,17 +266,22 @@ class KasiDashboardController extends Controller
         $totalLayananBaru = count($layananBaru);
         $totalSla = count($pemantauanSla);
 
+        $workload = self::buildKuratorWorkload();
+        $kuratorTiers = $workload['tiers'];
+        $autoBalancedTeam = $workload['auto_team'];
+        $maxFairnessGap = self::MAX_FAIRNESS_GAP;
+
         $kuratorList = [
-            'Kurator Keperdataan Pertama' => ['Iman, S.H.', 'Rahmat, S.H.'],
-            'Kurator Keperdataan Muda' => ['Lutfy, S.H.', 'Kemal, S.H.'],
+            'Kurator Keperdataan Pertama' => ['Iman, S.H.', 'Rahmat, S.H.', 'Januar, S.H.'],
+            'Kurator Keperdataan Muda' => ['Lutfy, S.H.', 'Kemal, S.H.', 'Maya, S.H.'],
             'Kurator Keperdataan Madya' => ['Inara, S.H., M.H.', 'Lisa, S.H.'],
         ];
-        $petugasList = ['Iman, S.H.', 'Rahmat, S.H.', 'Lutfy, S.H.', 'Kemal, S.H.', 'Inara, S.H., M.H.', 'Lisa, S.H.'];
+        $petugasList = ['Iman, S.H.', 'Rahmat, S.H.', 'Januar, S.H.', 'Lutfy, S.H.', 'Kemal, S.H.', 'Maya, S.H.', 'Inara, S.H., M.H.', 'Lisa, S.H.'];
 
         $stats = [
             'perlu_disposisi' => $totalLayananBaru,
             'sla_berjalan' => $totalSla,
-            'sla_mendesak' => collect($pemantauanSla)->where('sla_level', 'critical')->count(),
+            'sla_mendesak' => collect($pemantauanSla)->where('sla_level', 'danger')->count(),
             'sla_perhatian' => collect($pemantauanSla)->where('sla_level', 'warning')->count(),
             'sla_normal' => collect($pemantauanSla)->where('sla_level', 'normal')->count(),
             'total_selesai' => count($pemeriksaanSelesai),
@@ -166,6 +295,9 @@ class KasiDashboardController extends Controller
             'totalLayananBaru',
             'totalSla',
             'kuratorList',
+            'kuratorTiers',
+            'autoBalancedTeam',
+            'maxFairnessGap',
             'petugasList',
             'stats',
             'search'
@@ -173,13 +305,13 @@ class KasiDashboardController extends Controller
     }
 
     /**
-     * Tampilkan halaman riwayat disposisi / history layanan.
+     * Tampilkan halaman riwayat layanan yang sudah selesai / ditutup (close case).
      */
     public function history(Request $request): View
     {
         $query = Permohonan::with(['user', 'pewasiat'])
-            ->whereNotNull('disposisi_pic')
-            ->latest('tanggal_disposisi');
+            ->whereIn('status', ['selesai', 'ditolak'])
+            ->latest('updated_at');
 
         if ($request->filled('q')) {
             $q = strtolower(trim((string) $request->query('q')));
@@ -193,8 +325,8 @@ class KasiDashboardController extends Controller
 
         $historyLayanan = $permohonans->map(function (Permohonan $item) {
             $created = $item->created_at ?? now();
-            $selesai = $item->status === 'selesai' ? ($item->updated_at ?? now()) : null;
-            $durasi = $selesai ? max(1, (int) $created->diffInDays($selesai)) : max(1, (int) $created->diffInDays(now()));
+            $selesai = $item->updated_at ?? now();
+            $durasi = max(1, (int) $created->diffInDays($selesai));
 
             return [
                 'id' => $item->id,
@@ -247,33 +379,96 @@ class KasiDashboardController extends Controller
     }
 
     /**
-     * Proses disposisi layanan oleh Kasi ke Petugas PIC.
+     * Proses disposisi layanan oleh Kasi ke Tim Petugas PIC (Pertama, Muda, Madya).
+     *
+     * @throws ValidationException
      */
     public function disposisi(Request $request, string|int $id): RedirectResponse
     {
         $validated = $request->validate([
-            'pic' => ['required', 'array', 'min:1'],
-            'pic.*' => ['string'],
+            'pic' => ['required', 'array', 'size:3'],
+            'pic.*' => ['required', 'string', 'max:100'],
             'catatan' => ['nullable', 'string', 'max:1000'],
             'prioritas' => ['nullable', 'string', 'in:biasa,mendesak,sangat_mendesak'],
+            'override_fairness' => ['nullable', 'boolean'],
+        ], [
+            'pic.required' => 'Tim petugas PIC wajib dipilih.',
+            'pic.size' => 'Setiap tim disposisi wajib memilih tepat 1 Kurator Pertama, 1 Kurator Muda, dan 1 Kurator Madya.',
         ]);
 
         $permohonan = Permohonan::findOrFail($id);
+        $workload = self::buildKuratorWorkload();
+        $memberIndex = $workload['member_index'];
 
-        $picStr = implode(', ', $validated['pic']);
-        $prioritas = $validated['prioritas'] ?? 'biasa';
-        $nextStatus = 'proses_muda';
+        $selectedByTier = [
+            'pertama' => [],
+            'muda' => [],
+            'madya' => [],
+        ];
+        $overloadedMembers = [];
 
-        // Tentukan tahap berdasarkan PIC
-        if (str_contains(strtolower($picStr), 'madya')) {
-            $nextStatus = 'proses_madya';
-        } elseif (str_contains(strtolower($picStr), 'muda')) {
-            $nextStatus = 'proses_muda';
+        foreach ($validated['pic'] as $rawPic) {
+            $matchedMember = null;
+            foreach ($memberIndex as $memberData) {
+                if (preg_match('/\b'.preg_quote($memberData['name'], '/').'\b/i', $rawPic) === 1) {
+                    $matchedMember = $memberData;
+                    break;
+                }
+            }
+
+            if ($matchedMember === null) {
+                throw ValidationException::withMessages([
+                    'pic' => "Petugas PIC \"{$rawPic}\" tidak terdaftar pada daftar Kurator Keperdataan.",
+                ]);
+            }
+
+            if (! in_array($matchedMember['name'], $selectedByTier[$matchedMember['tier']], true)) {
+                $selectedByTier[$matchedMember['tier']][] = $matchedMember['name'];
+
+                if ($matchedMember['is_overloaded']) {
+                    $overloadedMembers[] = $matchedMember;
+                }
+            }
         }
+
+        foreach (['pertama', 'muda', 'madya'] as $tierKey) {
+            if (count($selectedByTier[$tierKey]) !== 1) {
+                throw ValidationException::withMessages([
+                    'pic' => 'Setiap tim disposisi wajib memilih tepat 1 Kurator Pertama, 1 Kurator Muda, dan 1 Kurator Madya.',
+                ]);
+            }
+        }
+
+        $overrideFairness = $request->boolean('override_fairness');
+        $catatan = trim((string) ($validated['catatan'] ?? ''));
+
+        if ($overloadedMembers !== [] && (! $overrideFairness || $catatan === '')) {
+            $overloadedNames = collect($overloadedMembers)
+                ->map(fn (array $m): string => "{$m['name']} (+{$m['diff']} dari beban terendah)")
+                ->implode(', ');
+
+            throw ValidationException::withMessages([
+                'pic' => "Petugas {$overloadedNames} melebihi batas selisih pemerataan (+".self::MAX_FAIRNESS_GAP.'). Pilih petugas dengan beban lebih rendah atau centang pengecualian beserta alasannya.',
+                'catatan' => 'Alasan wajib diisi apabila memilih petugas di luar batas pemerataan beban.',
+            ]);
+        }
+
+        $orderedPics = array_merge(
+            $selectedByTier['pertama'],
+            $selectedByTier['muda'],
+            $selectedByTier['madya']
+        );
+        $picStr = implode(', ', $orderedPics);
+        $prioritas = $validated['prioritas'] ?? 'biasa';
+        $nextStatus = match ($permohonan->status) {
+            'disetujui_pertama' => 'proses_muda',
+            'draft', 'menunggu_disposisi', null, '' => 'menunggu_verifikasi',
+            default => $permohonan->status,
+        };
 
         $permohonan->update([
             'disposisi_pic' => $picStr,
-            'disposisi_kasi' => $validated['catatan'] ?? 'Telah didisposisikan oleh Kepala Seksi.',
+            'disposisi_kasi' => $catatan !== '' ? $catatan : 'Telah didisposisikan oleh Kepala Seksi.',
             'disposisi_prioritas' => $prioritas,
             'tanggal_disposisi' => now(),
             'status' => $nextStatus,
@@ -283,13 +478,18 @@ class KasiDashboardController extends Controller
         AuditLogger::log(
             action: 'disposisi_kasi',
             permohonan: $permohonan,
-            description: "Kasi {$user->name} melakukan disposisi permohonan {$permohonan->nomor_permohonan} kepada PIC {$picStr} dengan prioritas {$prioritas}.",
+            description: "Kasi {$user->name} melakukan disposisi permohonan {$permohonan->nomor_permohonan} kepada tim PIC ({$picStr}) dengan prioritas {$prioritas}.",
             resource: $permohonan,
-            details: ['pic' => $validated['pic'], 'prioritas' => $prioritas]
+            details: [
+                'pic' => $orderedPics,
+                'tim' => $selectedByTier,
+                'prioritas' => $prioritas,
+                'override_fairness' => $overrideFairness,
+            ]
         );
 
         return redirect()->route('kasi.dashboard')
-            ->with('success', "Layanan {$permohonan->nomor_permohonan} berhasil didisposisikan ke Petugas PIC: {$picStr}");
+            ->with('success', "Layanan {$permohonan->nomor_permohonan} berhasil didisposisikan ke Tim PIC: {$picStr}");
     }
 
     /**

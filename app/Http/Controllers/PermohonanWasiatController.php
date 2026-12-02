@@ -217,25 +217,44 @@ class PermohonanWasiatController extends Controller
 
         abort_unless($permohonan->user_id === auth()->id(), 403);
 
-        $request->validate([
-            'surat_kuasa' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-            'akta_kematian' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-            'surat_keterangan_wasiat' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-            'akta_penyimpanan_wasiat' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-            'buku_nikah' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-            'akta_lahir_ktp_kk' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-            'dokumen_lainnya' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-        ]);
+        $documentAttributes = [
+            'surat_kuasa' => 'Surat Kuasa',
+            'akta_kematian' => 'Akta Kematian',
+            'surat_keterangan_wasiat' => 'Surat Keterangan Wasiat',
+            'akta_penyimpanan_wasiat' => 'Akta Penyimpanan Wasiat',
+            'buku_nikah' => 'Akta Perkawinan / Buku Nikah pewasiat',
+            'akta_lahir_ktp_kk' => 'Akta Lahir, KTP dan KK Pasangan dan anak Pewasiat',
+            'dokumen_lainnya' => 'Dokumen lainnya',
+        ];
 
-        $documentKeys = [
+        $requiredKeys = [
             'surat_kuasa',
             'akta_kematian',
             'surat_keterangan_wasiat',
             'akta_penyimpanan_wasiat',
             'buku_nikah',
             'akta_lahir_ktp_kk',
-            'dokumen_lainnya',
         ];
+
+        $existingDocs = $permohonan->dokumens()->pluck('jenis_dokumen')->all();
+        $documentKeys = array_keys($documentAttributes);
+        $rules = [];
+
+        foreach ($documentKeys as $key) {
+            $isRequired = in_array($key, $requiredKeys, true) && ! in_array($key, $existingDocs, true);
+            $rules[$key] = [$isRequired ? 'required' : 'nullable', 'file', 'mimes:pdf', 'max:10240'];
+        }
+
+        $request->validate(
+            $rules,
+            [
+                'required' => 'Berkas :attribute wajib diunggah.',
+                'file' => 'Berkas :attribute harus berupa dokumen yang valid.',
+                'mimes' => 'Format :attribute wajib berupa PDF (.pdf).',
+                'max.file' => 'Ukuran berkas :attribute maksimal 10 MB.',
+            ],
+            $documentAttributes
+        );
 
         foreach ($documentKeys as $key) {
             if ($request->hasFile($key)) {

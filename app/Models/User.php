@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\EncryptedNik;
+use App\Casts\SafeEncrypted;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -279,7 +280,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function hasGoogle2faEnabled(): bool
     {
-        return ! empty($this->google2fa_secret) && $this->google2fa_enabled_at !== null;
+        return $this->google2fa_enabled_at !== null && ! empty($this->google2fa_secret);
     }
 
     /**
@@ -293,7 +294,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'verified_at' => 'datetime',
             'google2fa_enabled_at' => 'datetime',
-            'google2fa_secret' => 'encrypted',
+            'google2fa_secret' => SafeEncrypted::class,
             'password' => 'hashed',
             'nik' => EncryptedNik::class,
         ];

@@ -7,6 +7,7 @@ use App\Mail\MadyaApprovalOtpMail;
 use App\Models\Dokumen;
 use App\Models\Permohonan;
 use App\Services\AuditLogger;
+use App\Services\VerifikasiChecklistService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -627,27 +628,48 @@ class MadyaDashboardController extends Controller
      */
     public function tindakLanjut(Request $request, string|int $id): RedirectResponse
     {
-        $validated = $request->validate([
-            'status' => ['required', 'in:disetujui,revisi,ditolak'],
-            'catatan' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $result = VerifikasiChecklistService::resolveTindakLanjut($request);
 
         $permohonan = Permohonan::findOrFail($id);
+        $user = auth()->user();
 
-        if ($validated['status'] === 'disetujui') {
+        AuditLogger::log(
+            action: 'verifikasi_madya',
+            permohonan: $permohonan,
+            description: "Kurator Madya {$user?->name} melakukan verifikasi permohonan {$permohonan->nomor_permohonan} dengan status {$result['status']}.",
+            resource: $permohonan,
+            details: [
+                'status' => $result['status'],
+                'catatan' => $result['catatan_umum'],
+                'perbaikan' => $result['perbaikan'],
+                'checklist' => $result['checklist'],
+            ]
+        );
+
+        if ($result['status'] === 'disetujui') {
             $permohonan->update([
                 'status' => 'selesai',
-                'catatan_petugas' => $validated['catatan'] ?? 'Proses pembukaan wasiat tertutup telah selesai dilaksanakan.',
+                'catatan_petugas' => $result['catatan_umum'] ?? 'Proses pembukaan wasiat tertutup telah selesai dilaksanakan.',
+                'catatan_revisi' => null,
             ]);
 
             $pesan = "Permohonan {$permohonan->nomor_permohonan} berhasil diselesaikan.";
-        } else {
+        } elseif ($result['status'] === 'revisi') {
             $permohonan->update([
                 'status' => 'revisi',
-                'catatan_revisi' => $validated['catatan'] ?? 'Perlu perbaikan berkas.',
+                'catatan_petugas' => null,
+                'catatan_revisi' => $result['catatan_revisi'] ?? 'Perlu perbaikan berkas.',
             ]);
 
-            $pesan = "Permohonan {$permohonan->nomor_permohonan} dikembalikan untuk perbaikan berkas.";
+            $pesan = "Permohonan {$permohonan->nomor_permohonan} dikembalikan kepada pemohon beserta keterangan perbaikan.";
+        } else {
+            $permohonan->update([
+                'status' => 'ditolak',
+                'catatan_petugas' => null,
+                'catatan_revisi' => $result['catatan_revisi'] ?? 'Permohonan ditolak pada tahap Kurator Madya.',
+            ]);
+
+            $pesan = "Permohonan {$permohonan->nomor_permohonan} ditolak.";
         }
 
         return redirect()->route('madya.dashboard')->with('success', $pesan);

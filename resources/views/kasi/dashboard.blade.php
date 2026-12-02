@@ -3,6 +3,12 @@
         Disposisi &amp; Pemantauan SLA Layanan - Kepala Seksi BHP
     </x-slot:title>
 
+    @php
+        $kuratorTiers = $kuratorTiers ?? \App\Http\Controllers\Kasi\KasiDashboardController::buildKuratorWorkload()['tiers'];
+        $autoBalancedTeam = $autoBalancedTeam ?? \App\Http\Controllers\Kasi\KasiDashboardController::buildKuratorWorkload()['auto_team'];
+        $maxFairnessGap = $maxFairnessGap ?? \App\Http\Controllers\Kasi\KasiDashboardController::MAX_FAIRNESS_GAP;
+    @endphp
+
     <div class="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-7" x-data="{
         searchLayanan: '',
         filterSla: 'all',
@@ -10,8 +16,12 @@
         tindakLanjutModalOpen: false,
         selectedItem: null,
         selectedPics: [],
+        overrideFairness: false,
+        disposisiCatatan: '',
         alasanKeterlambatan: '',
         komitmenPenyelesaian: '',
+        kuratorTiers: @js($kuratorTiers),
+        autoBalancedTeam: @js($autoBalancedTeam),
 
         scrollToSection(id) {
             const el = document.getElementById(id);
@@ -23,24 +33,69 @@
         openDisposisiModal(item) {
             this.selectedItem = item;
             this.selectedPics = [];
+            this.overrideFairness = false;
+            this.disposisiCatatan = '';
             this.disposisiModalOpen = true;
         },
 
-        toggleKurator(name, tier) {
-            if (tier === 'madya') {
-                const madyaList = ['Inara', 'Lisa'];
-                if (this.selectedPics.includes(name)) {
-                    this.selectedPics = this.selectedPics.filter(p => p !== name);
-                } else {
-                    this.selectedPics = this.selectedPics.filter(p => !madyaList.includes(p));
-                    this.selectedPics.push(name);
+        autoSelectBalanced() {
+            this.selectedPics = [...this.autoBalancedTeam];
+            this.overrideFairness = false;
+        },
+
+        getTierSelectedCount(tierKey) {
+            const members = (this.kuratorTiers[tierKey]?.members || []).map(m => m.name);
+            return this.selectedPics.filter(name => members.includes(name)).length;
+        },
+
+        isTeamComplete() {
+            return this.getTierSelectedCount('pertama') === 1
+                && this.getTierSelectedCount('muda') === 1
+                && this.getTierSelectedCount('madya') === 1;
+        },
+
+        hasOverloadedSelection() {
+            for (const tier of Object.values(this.kuratorTiers)) {
+                for (const member of tier.members) {
+                    if (member.is_overloaded && this.selectedPics.includes(member.name)) {
+                        return true;
+                    }
                 }
+            }
+            return false;
+        },
+
+        canSelectMember(member) {
+            return !member.is_overloaded || this.overrideFairness || this.isPicSelected(member.name);
+        },
+
+        handleOverrideToggle() {
+            if (!this.overrideFairness) {
+                const overloadedNames = [];
+                for (const tier of Object.values(this.kuratorTiers)) {
+                    for (const member of tier.members) {
+                        if (member.is_overloaded) {
+                            overloadedNames.push(member.name);
+                        }
+                    }
+                }
+                this.selectedPics = this.selectedPics.filter(name => !overloadedNames.includes(name));
+            }
+        },
+
+        toggleKurator(member, tier) {
+            if (!this.canSelectMember(member)) {
+                return;
+            }
+
+            const name = member.name;
+            const tierMembers = (this.kuratorTiers[tier]?.members || []).map(m => m.name);
+
+            if (this.selectedPics.includes(name)) {
+                this.selectedPics = this.selectedPics.filter(p => p !== name);
             } else {
-                if (this.selectedPics.includes(name)) {
-                    this.selectedPics = this.selectedPics.filter(p => p !== name);
-                } else {
-                    this.selectedPics.push(name);
-                }
+                this.selectedPics = this.selectedPics.filter(p => !tierMembers.includes(p));
+                this.selectedPics.push(name);
             }
         },
 
@@ -92,6 +147,22 @@
                 <button type="button" @click="show = false" class="text-blue-700 hover:text-blue-900">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-sm flex items-start gap-3 shadow-sm">
+                <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.1 12.27A2 2 0 004.92 19h14.16a2 2 0 001.73-2.87l-7.1-12.27a2 2 0 00-3.42 0z" />
+                </svg>
+                <div class="flex-1 space-y-1">
+                    <p class="font-bold">Disposisi tidak dapat disimpan:</p>
+                    <ul class="list-disc list-inside text-xs space-y-0.5">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
             </div>
         @endif
 
@@ -411,7 +482,6 @@
                     </thead>
                     <tbody class="divide-y divide-gray-100 text-xs">
                         @forelse ($pemantauanSla as $sla)
-                            @continue(($sla['sla_level'] ?? '') === 'normal')
                             <tr class="hover:bg-gray-50/60 transition group"
                                 x-show="filterSla === 'all' || filterSla === '{{ $sla['sla_level'] }}'">
                                 <!-- Nomor Layanan -->
@@ -450,16 +520,18 @@
                                 <!-- Status Layanan Badge -->
                                 <td class="py-4 px-6 whitespace-nowrap">
                                     @php
-                                        $statusLayanan = $sla['status_layanan'] ?? 'Verifikasi Pertama';
+                                        $statusLayanan = $sla['status_layanan'] ?? 'Menunggu Telaah Berkas';
                                         $badgeClass = match ($statusLayanan) {
-                                            'Verifikasi Madya' => 'bg-purple-50 text-purple-700 border-purple-200/80',
-                                            'Verifikasi Muda' => 'bg-blue-50 text-blue-700 border-blue-200/80',
+                                            'Proses Sidang & Berita Acara', 'Verifikasi Madya' => 'bg-purple-50 text-purple-700 border-purple-200/80',
+                                            'Verifikasi Lanjutan & Penjadwalan', 'Disetujui Pertama (Menunggu Disposisi)', 'Verifikasi Muda' => 'bg-blue-50 text-blue-700 border-blue-200/80',
+                                            'Perlu Revisi Pemohon' => 'bg-rose-50 text-rose-700 border-rose-200/80',
                                             'Verifikasi PNBP' => 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
                                             default => 'bg-amber-50 text-amber-700 border-amber-200/80',
                                         };
                                         $dotClass = match ($statusLayanan) {
-                                            'Verifikasi Madya' => 'bg-purple-500',
-                                            'Verifikasi Muda' => 'bg-blue-500',
+                                            'Proses Sidang & Berita Acara', 'Verifikasi Madya' => 'bg-purple-500',
+                                            'Verifikasi Lanjutan & Penjadwalan', 'Disetujui Pertama (Menunggu Disposisi)', 'Verifikasi Muda' => 'bg-blue-500',
+                                            'Perlu Revisi Pemohon' => 'bg-rose-500',
                                             'Verifikasi PNBP' => 'bg-emerald-500',
                                             default => 'bg-amber-500',
                                         };
@@ -610,198 +682,146 @@
                         </div>
                     </div>
 
-                    <!-- Card 2: Petunjuk Sebelum Memilih Petugas -->
-                    <div class="bg-[#fffcf4] border border-[#fae2b8] rounded-2xl p-4 sm:p-5 text-xs text-[#785117]">
-                        <h5 class="font-bold text-xs text-[#9a6721] tracking-wider uppercase mb-2">
-                            PETUNJUK SEBELUM MEMILIH PETUGAS
-                        </h5>
-                        <div class="space-y-1.5 text-xs text-[#785117] leading-relaxed font-normal">
-                            <p><strong class="font-bold">a.</strong> Pastikan petugas tidak dalam keadaan sakit atau cuti.</p>
-                            <p><strong class="font-bold">b.</strong> Pastikan jumlah disposisi antarpetugas tetap seimbang.</p>
+                    <!-- Card 2: Aturan Pembagian & Ketersediaan Petugas -->
+                    <div class="bg-[#fffcf4] border border-[#fae2b8] rounded-2xl p-4 sm:p-5 text-xs text-[#785117] space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <h5 class="font-bold text-xs text-[#9a6721] tracking-wider uppercase">
+                                ATURAN PEMBAGIAN TIM YANG ADIL
+                            </h5>
+                            <button type="button"
+                                    @click="autoSelectBalanced()"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0d5c46] hover:bg-[#094433] text-white text-xs font-bold shadow-2xs transition cursor-pointer shrink-0">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                                </svg>
+                                <span>Pilih Otomatis Seimbang</span>
+                            </button>
+                        </div>
+                        <div class="space-y-1 text-xs text-[#785117] leading-relaxed font-normal">
+                            <p><strong class="font-bold">a.</strong> Setiap tim disposisi <strong>wajib</strong> memilih <strong>tepat 1 orang</strong> per jenjang (<strong>Pertama</strong>, <strong>Muda</strong>, dan <strong>Madya</strong>).</p>
+                            <p><strong class="font-bold">b.</strong> Selisih beban aktif dibatasi maksimal <strong>+{{ $maxFairnessGap }}</strong> dari petugas paling ringan di jenjangnya (pastikan tidak sedang cuti/sakit).</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border"
+                                  :class="getTierSelectedCount('pertama') === 1 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-amber-800 border-amber-200'">
+                                <span x-text="getTierSelectedCount('pertama') === 1 ? '✓ Pertama (1)' : 'Pertama: Wajib 1'"></span>
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border"
+                                  :class="getTierSelectedCount('muda') === 1 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-amber-800 border-amber-200'">
+                                <span x-text="getTierSelectedCount('muda') === 1 ? '✓ Muda (1)' : 'Muda: Wajib 1'"></span>
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border"
+                                  :class="getTierSelectedCount('madya') === 1 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-amber-800 border-amber-200'">
+                                <span x-text="getTierSelectedCount('madya') === 1 ? '✓ Madya (1)' : 'Madya: Wajib 1'"></span>
+                            </span>
                         </div>
                     </div>
 
-                    <!-- Group 1: KURATOR KEPERDATAAN PERTAMA -->
-                    <div class="space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-gray-700 tracking-wider uppercase">
-                                KURATOR KEPERDATAAN PERTAMA
-                            </span>
-                            <span class="text-xs text-gray-400">
-                                Dapat memilih lebih dari 1
-                            </span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <!-- Iman -->
-                            <div @click="toggleKurator('Iman', 'pertama')" 
-                                 class="rounded-2xl border p-3.5 flex items-center gap-3 transition cursor-pointer select-none"
-                                 :class="isPicSelected('Iman') ? 'border-[#0d5c46] bg-[#f0f8f5] ring-1 ring-[#0d5c46]' : 'border-gray-200/90 bg-white hover:border-gray-300 hover:bg-gray-50/50'">
-                                <div class="w-5 h-5 rounded-md border flex items-center justify-center transition shrink-0"
-                                     :class="isPicSelected('Iman') ? 'bg-[#0d5c46] border-[#0d5c46] text-white' : 'border-gray-300 bg-white'">
-                                    <svg x-show="isPicSelected('Iman')" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p class="font-bold text-sm text-gray-900 leading-tight">Iman</p>
-                                    <p class="text-xs text-gray-400 font-normal mt-0.5">6 disposisi aktif</p>
-                                </div>
+                    @foreach ($kuratorTiers as $tierKey => $tier)
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-gray-700 tracking-wider uppercase">
+                                    {{ $tier['label'] }}
+                                </span>
+                                <span class="text-xs font-medium text-gray-500">
+                                    Wajib pilih 1
+                                </span>
                             </div>
-
-                            <!-- Rahmat -->
-                            <div @click="toggleKurator('Rahmat', 'pertama')" 
-                                 class="rounded-2xl border p-3.5 flex items-center gap-3 transition cursor-pointer select-none"
-                                 :class="isPicSelected('Rahmat') ? 'border-[#0d5c46] bg-[#f0f8f5] ring-1 ring-[#0d5c46]' : 'border-gray-200/90 bg-white hover:border-gray-300 hover:bg-gray-50/50'">
-                                <div class="w-5 h-5 rounded-md border flex items-center justify-center transition shrink-0"
-                                     :class="isPicSelected('Rahmat') ? 'bg-[#0d5c46] border-[#0d5c46] text-white' : 'border-gray-300 bg-white'">
-                                    <svg x-show="isPicSelected('Rahmat')" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p class="font-bold text-sm text-gray-900 leading-tight">Rahmat</p>
-                                    <p class="text-xs text-gray-400 font-normal mt-0.5">10 disposisi aktif</p>
-                                </div>
-                            </div>
-
-                            <!-- Januar -->
-                            <div @click="toggleKurator('Januar', 'pertama')" 
-                                 class="rounded-2xl border p-3.5 flex items-center gap-3 transition cursor-pointer select-none"
-                                 :class="isPicSelected('Januar') ? 'border-[#0d5c46] bg-[#f0f8f5] ring-1 ring-[#0d5c46]' : 'border-gray-200/90 bg-white hover:border-gray-300 hover:bg-gray-50/50'">
-                                <div class="w-5 h-5 rounded-md border flex items-center justify-center transition shrink-0"
-                                     :class="isPicSelected('Januar') ? 'bg-[#0d5c46] border-[#0d5c46] text-white' : 'border-gray-300 bg-white'">
-                                    <svg x-show="isPicSelected('Januar')" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p class="font-bold text-sm text-gray-900 leading-tight">Januar</p>
-                                    <p class="text-xs text-gray-400 font-normal mt-0.5">8 disposisi aktif</p>
-                                </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                @foreach ($tier['members'] as $member)
+                                    @php
+                                        $memberJs = json_encode($member);
+                                    @endphp
+                                    <div @click="toggleKurator({{ $memberJs }}, '{{ $tierKey }}')"
+                                         class="rounded-2xl border p-3.5 flex items-center gap-3 transition select-none"
+                                         :class="isPicSelected('{{ $member['name'] }}')
+                                             ? 'border-[#0d5c46] bg-[#f0f8f5] ring-1 ring-[#0d5c46] cursor-pointer'
+                                             : (!canSelectMember({{ $memberJs }})
+                                                 ? 'border-gray-200 bg-gray-50/90 opacity-60 cursor-not-allowed'
+                                                 : 'border-gray-200/90 bg-white hover:border-gray-300 hover:bg-gray-50/50 cursor-pointer')">
+                                        <div class="w-5 h-5 rounded-full border flex items-center justify-center transition shrink-0"
+                                             :class="isPicSelected('{{ $member['name'] }}') ? 'bg-[#0d5c46] border-[#0d5c46] text-white' : 'border-gray-300 bg-white'">
+                                            <svg x-show="isPicSelected('{{ $member['name'] }}')" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                            </svg>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center justify-between gap-1.5">
+                                                <p class="font-bold text-sm text-gray-900 leading-tight truncate">{{ $member['name'] }}</p>
+                                                @if ($member['is_recommended'])
+                                                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-700 shrink-0">
+                                                        Rekomendasi
+                                                    </span>
+                                                @elseif ($member['is_overloaded'])
+                                                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 shrink-0">
+                                                        +{{ $member['diff'] }} beban
+                                                    </span>
+                                                @endif
+                                            </div>
+                                            <p class="text-xs text-gray-500 font-normal mt-0.5">
+                                                {{ $member['active_count'] }} disposisi aktif
+                                            </p>
+                                        </div>
+                                    </div>
+                                @endforeach
                             </div>
                         </div>
-                    </div>
+                    @endforeach
 
-                    <!-- Group 2: KURATOR KEPERDATAAN MUDA -->
-                    <div class="space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-gray-700 tracking-wider uppercase">
-                                KURATOR KEPERDATAAN MUDA
+                    <!-- Pengecualian Pemerataan & Catatan Disposisi -->
+                    <div class="rounded-2xl border border-gray-200/90 bg-gray-50/70 p-4 space-y-3">
+                        <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                            <input type="checkbox"
+                                   name="override_fairness"
+                                   value="1"
+                                   x-model="overrideFairness"
+                                   @change="handleOverrideToggle()"
+                                   class="mt-0.5 w-4 h-4 rounded border-gray-300 text-[#0d5c46] focus:ring-[#0d5c46]" />
+                            <span class="text-xs text-gray-700 leading-relaxed">
+                                <strong class="font-semibold text-gray-900">Buka pengecualian pemerataan</strong>
+                                (aktifkan bila petugas dengan beban lebih ringan sedang sakit, cuti, atau berhalangan; wajib isi alasan di bawah).
                             </span>
-                            <span class="text-xs text-gray-400">
-                                Dapat memilih lebih dari 1
-                            </span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <!-- Lutfy -->
-                            <div @click="toggleKurator('Lutfy', 'muda')" 
-                                 class="rounded-2xl border p-3.5 flex items-center gap-3 transition cursor-pointer select-none"
-                                 :class="isPicSelected('Lutfy') ? 'border-[#0d5c46] bg-[#f0f8f5] ring-1 ring-[#0d5c46]' : 'border-gray-200/90 bg-white hover:border-gray-300 hover:bg-gray-50/50'">
-                                <div class="w-5 h-5 rounded-md border flex items-center justify-center transition shrink-0"
-                                     :class="isPicSelected('Lutfy') ? 'bg-[#0d5c46] border-[#0d5c46] text-white' : 'border-gray-300 bg-white'">
-                                    <svg x-show="isPicSelected('Lutfy')" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p class="font-bold text-sm text-gray-900 leading-tight">Lutfy</p>
-                                    <p class="text-xs text-gray-400 font-normal mt-0.5">9 disposisi aktif</p>
-                                </div>
-                            </div>
-
-                            <!-- Kemal -->
-                            <div @click="toggleKurator('Kemal', 'muda')" 
-                                 class="rounded-2xl border p-3.5 flex items-center gap-3 transition cursor-pointer select-none"
-                                 :class="isPicSelected('Kemal') ? 'border-[#0d5c46] bg-[#f0f8f5] ring-1 ring-[#0d5c46]' : 'border-gray-200/90 bg-white hover:border-gray-300 hover:bg-gray-50/50'">
-                                <div class="w-5 h-5 rounded-md border flex items-center justify-center transition shrink-0"
-                                     :class="isPicSelected('Kemal') ? 'bg-[#0d5c46] border-[#0d5c46] text-white' : 'border-gray-300 bg-white'">
-                                    <svg x-show="isPicSelected('Kemal')" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p class="font-bold text-sm text-gray-900 leading-tight">Kemal</p>
-                                    <p class="text-xs text-gray-400 font-normal mt-0.5">8 disposisi aktif</p>
-                                </div>
-                            </div>
-
-                            <!-- Maya -->
-                            <div @click="toggleKurator('Maya', 'muda')" 
-                                 class="rounded-2xl border p-3.5 flex items-center gap-3 transition cursor-pointer select-none"
-                                 :class="isPicSelected('Maya') ? 'border-[#0d5c46] bg-[#f0f8f5] ring-1 ring-[#0d5c46]' : 'border-gray-200/90 bg-white hover:border-gray-300 hover:bg-gray-50/50'">
-                                <div class="w-5 h-5 rounded-md border flex items-center justify-center transition shrink-0"
-                                     :class="isPicSelected('Maya') ? 'bg-[#0d5c46] border-[#0d5c46] text-white' : 'border-gray-300 bg-white'">
-                                    <svg x-show="isPicSelected('Maya')" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p class="font-bold text-sm text-gray-900 leading-tight">Maya</p>
-                                    <p class="text-xs text-gray-400 font-normal mt-0.5">7 disposisi aktif</p>
-                                </div>
-                            </div>
+                        </label>
+                        <div>
+                            <label for="disposisi_catatan" class="block text-xs font-semibold text-gray-700 mb-1">
+                                Catatan Disposisi
+                                <span x-show="overrideFairness && hasOverloadedSelection()" class="text-rose-600">(Wajib diisi sebagai alasan pengecualian)</span>
+                                <span x-show="!(overrideFairness && hasOverloadedSelection())" class="text-gray-400 font-normal">(Opsional)</span>
+                            </label>
+                            <textarea id="disposisi_catatan"
+                                      name="catatan"
+                                      x-model="disposisiCatatan"
+                                      rows="2"
+                                      :required="overrideFairness && hasOverloadedSelection()"
+                                      placeholder="Tambahkan arahan untuk tim atau alasan pengecualian jika petugas lain cuti/sakit..."
+                                      class="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs text-gray-800 placeholder-gray-400 focus:border-[#0d5c46] focus:ring-2 focus:ring-[#0d5c46]/20 transition"></textarea>
                         </div>
                     </div>
 
-                    <!-- Group 3: KURATOR KEPERDATAAN MADYA -->
-                    <div class="space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-gray-700 tracking-wider uppercase">
-                                KURATOR KEPERDATAAN MADYA
-                            </span>
-                            <span class="text-xs text-gray-400">
-                                Pilih maksimal 1
-                            </span>
+                    <!-- Modal Action Buttons (Footer) -->
+                    <div class="border-t border-gray-100 pt-5 mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <p class="text-xs font-medium"
+                           :class="isTeamComplete() ? 'text-emerald-700' : 'text-amber-700'"
+                           x-text="isTeamComplete()
+                               ? (hasOverloadedSelection() && !disposisiCatatan.trim()
+                                   ? 'Isi alasan catatan disposisi untuk pengecualian pemerataan.'
+                                   : 'Tim lengkap (Pertama, Muda, dan Madya sudah terpilih).')
+                               : 'Tim belum lengkap: wajib pilih tepat 1 Pertama, 1 Muda, dan 1 Madya.'">
+                        </p>
+                        <div class="flex items-center justify-end gap-3 shrink-0">
+                            <button @click="disposisiModalOpen = false" 
+                                    type="button" 
+                                    class="px-6 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold transition cursor-pointer">
+                                Batal
+                            </button>
+                            <button type="submit" 
+                                    :disabled="!isTeamComplete() || (hasOverloadedSelection() && (!overrideFairness || !disposisiCatatan.trim()))"
+                                    class="px-6 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-1.5"
+                                    :class="isTeamComplete() && !(hasOverloadedSelection() && (!overrideFairness || !disposisiCatatan.trim())) ? 'bg-[#0d5c46] hover:bg-[#094433] text-white shadow-sm active:scale-95 cursor-pointer' : 'bg-[#87b2a5]/60 text-white cursor-not-allowed'">
+                                <span>Simpan Disposisi</span>
+                                <span>(<span x-text="selectedPics.length"></span>)</span>
+                            </button>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <!-- Inara -->
-                            <div @click="toggleKurator('Inara', 'madya')" 
-                                 class="rounded-2xl border p-3.5 flex items-center gap-3 transition cursor-pointer select-none"
-                                 :class="isPicSelected('Inara') ? 'border-[#0d5c46] bg-[#f0f8f5] ring-1 ring-[#0d5c46]' : 'border-gray-200/90 bg-white hover:border-gray-300 hover:bg-gray-50/50'">
-                                <div class="w-5 h-5 rounded-md border flex items-center justify-center transition shrink-0"
-                                     :class="isPicSelected('Inara') ? 'bg-[#0d5c46] border-[#0d5c46] text-white' : 'border-gray-300 bg-white'">
-                                    <svg x-show="isPicSelected('Inara')" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p class="font-bold text-sm text-gray-900 leading-tight">Inara</p>
-                                    <p class="text-xs text-gray-400 font-normal mt-0.5">11 disposisi aktif</p>
-                                </div>
-                            </div>
-
-                            <!-- Lisa -->
-                            <div @click="toggleKurator('Lisa', 'madya')" 
-                                 class="rounded-2xl border p-3.5 flex items-center gap-3 transition cursor-pointer select-none"
-                                 :class="isPicSelected('Lisa') ? 'border-[#0d5c46] bg-[#f0f8f5] ring-1 ring-[#0d5c46]' : 'border-gray-200/90 bg-white hover:border-gray-300 hover:bg-gray-50/50'">
-                                <div class="w-5 h-5 rounded-md border flex items-center justify-center transition shrink-0"
-                                     :class="isPicSelected('Lisa') ? 'bg-[#0d5c46] border-[#0d5c46] text-white' : 'border-gray-300 bg-white'">
-                                    <svg x-show="isPicSelected('Lisa')" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p class="font-bold text-sm text-gray-900 leading-tight">Lisa</p>
-                                    <p class="text-xs text-gray-400 font-normal mt-0.5">13 disposisi aktif</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Modal Action Buttons (Footer matching Image 2) -->
-                    <div class="border-t border-gray-100 pt-5 mt-6 flex items-center justify-end gap-3">
-                        <button @click="disposisiModalOpen = false" 
-                                type="button" 
-                                class="px-6 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold transition cursor-pointer">
-                            Batal
-                        </button>
-                        <button type="submit" 
-                                :disabled="selectedPics.length === 0"
-                                class="px-6 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-1.5"
-                                :class="selectedPics.length > 0 ? 'bg-[#87b2a5] hover:bg-[#6c9c8e] text-white shadow-sm active:scale-95 cursor-pointer' : 'bg-[#87b2a5]/60 text-white cursor-not-allowed'">
-                            <span>Simpan Disposisi</span>
-                            <span>(<span x-text="selectedPics.length"></span>)</span>
-                        </button>
                     </div>
                 </form>
             </div>
