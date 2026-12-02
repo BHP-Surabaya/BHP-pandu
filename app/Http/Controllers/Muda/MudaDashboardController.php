@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Muda;
 use App\Http\Controllers\Controller;
 use App\Models\Permohonan;
 use App\Services\AuditLogger;
+use App\Services\VerifikasiChecklistService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -183,10 +184,7 @@ class MudaDashboardController extends Controller
      */
     public function tindakLanjut(Request $request, string|int $id): RedirectResponse
     {
-        $validated = $request->validate([
-            'status' => ['required', 'in:disetujui,revisi,ditolak'],
-            'catatan' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $result = VerifikasiChecklistService::resolveTindakLanjut($request);
 
         $permohonan = Permohonan::findOrFail($id);
         $user = auth()->user();
@@ -194,29 +192,37 @@ class MudaDashboardController extends Controller
         AuditLogger::log(
             action: 'verifikasi_muda',
             permohonan: $permohonan,
-            description: "Kurator Muda {$user->name} melakukan telaah lanjutan permohonan {$permohonan->nomor_permohonan} dengan status {$validated['status']}.",
+            description: "Kurator Muda {$user->name} melakukan telaah lanjutan permohonan {$permohonan->nomor_permohonan} dengan status {$result['status']}.",
             resource: $permohonan,
-            details: ['status' => $validated['status'], 'catatan' => $validated['catatan'] ?? null]
+            details: [
+                'status' => $result['status'],
+                'catatan' => $result['catatan_umum'],
+                'perbaikan' => $result['perbaikan'],
+                'checklist' => $result['checklist'],
+            ]
         );
 
-        if ($validated['status'] === 'disetujui') {
+        if ($result['status'] === 'disetujui') {
             $permohonan->update([
                 'status' => 'proses_muda',
-                'catatan_petugas' => $validated['catatan'] ?? 'Telaah substantif Kurator Muda disetujui. Siap dijadwalkan pembukaan wasiat.',
+                'catatan_petugas' => $result['catatan_umum'] ?? 'Telaah substantif Kurator Muda disetujui. Siap dijadwalkan pembukaan wasiat.',
+                'catatan_revisi' => null,
             ]);
 
             $pesan = "Permohonan {$permohonan->nomor_permohonan} berhasil diverifikasi lanjutan oleh Kurator Muda.";
-        } elseif ($validated['status'] === 'revisi') {
+        } elseif ($result['status'] === 'revisi') {
             $permohonan->update([
                 'status' => 'revisi',
-                'catatan_revisi' => $validated['catatan'] ?? 'Diperlukan perbaikan berkas untuk telaah substantif.',
+                'catatan_petugas' => null,
+                'catatan_revisi' => $result['catatan_revisi'] ?? 'Diperlukan perbaikan berkas untuk telaah substantif.',
             ]);
 
-            $pesan = "Permohonan {$permohonan->nomor_permohonan} dikembalikan untuk revisi.";
+            $pesan = "Permohonan {$permohonan->nomor_permohonan} dikembalikan kepada pemohon beserta keterangan perbaikan.";
         } else {
             $permohonan->update([
                 'status' => 'ditolak',
-                'catatan_revisi' => $validated['catatan'] ?? 'Permohonan ditolak pada tahap Kurator Muda.',
+                'catatan_petugas' => null,
+                'catatan_revisi' => $result['catatan_revisi'] ?? 'Permohonan ditolak pada tahap Kurator Muda.',
             ]);
 
             $pesan = "Permohonan {$permohonan->nomor_permohonan} ditolak.";

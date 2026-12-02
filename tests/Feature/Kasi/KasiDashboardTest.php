@@ -112,13 +112,19 @@ class KasiDashboardTest extends TestCase
         $permohonan = $this->createPermohonan($pemohon);
 
         $response = $this->actingAs($kasi)->post(route('kasi.disposisi', ['id' => $permohonan->id]), [
-            'pic' => ['Kurator Keperdataan Pertama'],
+            'pic' => ['Iman', 'Lutfy', 'Inara'],
             'prioritas' => 'mendesak',
             'catatan' => 'Segera verifikasi berkas',
         ]);
 
         $response->assertRedirect(route('kasi.dashboard'));
         $response->assertSessionHas('success');
+
+        $this->assertDatabaseHas('permohonans', [
+            'id' => $permohonan->id,
+            'disposisi_pic' => 'Iman, Lutfy, Inara',
+            'disposisi_prioritas' => 'mendesak',
+        ]);
     }
 
     public function test_kasi_can_disposisi_layanan_without_prioritas(): void
@@ -147,6 +153,129 @@ class KasiDashboardTest extends TestCase
         ]);
     }
 
+    public function test_kasi_disposisi_requires_pertama_muda_and_madya_and_max_one_madya(): void
+    {
+        $kasi = $this->createKasiUser();
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon);
+
+        // Missing Madya
+        $this->from(route('kasi.dashboard'))
+            ->actingAs($kasi)
+            ->post(route('kasi.disposisi', ['id' => $permohonan->id]), [
+                'pic' => ['Iman', 'Lutfy'],
+            ])
+            ->assertRedirect(route('kasi.dashboard'))
+            ->assertSessionHasErrors('pic');
+
+        // Selecting 2 Pertama
+        $this->from(route('kasi.dashboard'))
+            ->actingAs($kasi)
+            ->post(route('kasi.disposisi', ['id' => $permohonan->id]), [
+                'pic' => ['Iman', 'Januar', 'Lutfy', 'Inara'],
+            ])
+            ->assertRedirect(route('kasi.dashboard'))
+            ->assertSessionHasErrors('pic');
+
+        // Selecting 2 Muda
+        $this->from(route('kasi.dashboard'))
+            ->actingAs($kasi)
+            ->post(route('kasi.disposisi', ['id' => $permohonan->id]), [
+                'pic' => ['Iman', 'Lutfy', 'Kemal', 'Inara'],
+            ])
+            ->assertRedirect(route('kasi.dashboard'))
+            ->assertSessionHasErrors('pic');
+
+        // Selecting 2 Madya
+        $this->from(route('kasi.dashboard'))
+            ->actingAs($kasi)
+            ->post(route('kasi.disposisi', ['id' => $permohonan->id]), [
+                'pic' => ['Iman', 'Lutfy', 'Inara', 'Lisa'],
+            ])
+            ->assertRedirect(route('kasi.dashboard'))
+            ->assertSessionHasErrors('pic');
+
+        $this->assertNull($permohonan->fresh()->disposisi_pic);
+    }
+
+    public function test_kasi_disposisi_enforces_fairness_cap_and_allows_override_with_reason(): void
+    {
+        $kasi = $this->createKasiUser();
+        $pemohon = $this->createPemohonUser();
+
+        // Give Rahmat 3 active cases while Iman and Januar have 0 (gap = +3 > MAX_FAIRNESS_GAP = 2)
+        for ($i = 1; $i <= 3; $i++) {
+            $this->createPermohonan($pemohon, [
+                'nomor_permohonan' => "W15.AHU.FAIR-00{$i}",
+                'status' => 'menunggu_verifikasi',
+                'disposisi_pic' => 'Rahmat, Lutfy, Inara',
+            ]);
+        }
+
+        // Completed cases must NOT count toward active workload
+        $this->createPermohonan($pemohon, [
+            'nomor_permohonan' => 'W15.AHU.DONE-001',
+            'status' => 'selesai',
+            'disposisi_pic' => 'Iman, Kemal, Lisa',
+        ]);
+
+        $target = $this->createPermohonan($pemohon, [
+            'nomor_permohonan' => 'W15.AHU.TARGET-001',
+        ]);
+
+        // Dashboard reflects real-time counts (Rahmat: 3, Iman: 0)
+        $this->actingAs($kasi)
+            ->get(route('kasi.dashboard'))
+            ->assertOk()
+            ->assertSee('3 disposisi aktif')
+            ->assertSee('0 disposisi aktif')
+            ->assertSee('Pilih Otomatis Seimbang');
+
+        // Choosing overloaded Rahmat without override & reason is rejected
+        $this->from(route('kasi.dashboard'))
+            ->actingAs($kasi)
+            ->post(route('kasi.disposisi', ['id' => $target->id]), [
+                'pic' => ['Rahmat', 'Kemal', 'Lisa'],
+            ])
+            ->assertRedirect(route('kasi.dashboard'))
+            ->assertSessionHasErrors(['pic', 'catatan']);
+
+        // Choosing overloaded Rahmat WITH override_fairness + catatan succeeds
+        $this->actingAs($kasi)
+            ->post(route('kasi.disposisi', ['id' => $target->id]), [
+                'pic' => ['Rahmat', 'Kemal', 'Lisa'],
+                'override_fairness' => '1',
+                'catatan' => 'Iman dan Januar sedang cuti bersama.',
+            ])
+            ->assertRedirect(route('kasi.dashboard'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('permohonans', [
+            'id' => $target->id,
+            'disposisi_pic' => 'Rahmat, Kemal, Lisa',
+            'disposisi_kasi' => 'Iman dan Januar sedang cuti bersama.',
+        ]);
+    }
+
+    public function test_application_uses_asia_jakarta_timezone_and_displays_wib_time(): void
+    {
+        $this->assertSame('Asia/Jakarta', config('app.timezone'));
+        $this->assertSame('+07:00', config('database.connections.mysql.timezone'));
+
+        $kasi = $this->createKasiUser();
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon, [
+            'nomor_permohonan' => 'W15.AHU.WIB-001',
+        ]);
+        $permohonan->forceFill(['created_at' => '2026-12-02 13:35:20'])->save();
+
+        $this->actingAs($kasi)
+            ->get(route('kasi.dashboard'))
+            ->assertOk()
+            ->assertSee('02 Dec 2026')
+            ->assertSee('Pukul 13.35');
+    }
+
     public function test_kasi_can_tindak_lanjut_sla(): void
     {
         $kasi = $this->createKasiUser();
@@ -168,17 +297,36 @@ class KasiDashboardTest extends TestCase
     {
         $kasi = $this->createKasiUser();
         $pemohon = $this->createPemohonUser();
+
+        // Active disposed case should appear in Pemantauan SLA on dashboard, NOT in History
         $this->createPermohonan($pemohon, [
-            'nomor_permohonan' => 'W15.AHU.AHU.1.AH.06.09-00003',
-            'disposisi_pic' => 'Iman, S.H.',
+            'nomor_permohonan' => 'W15.AHU.ACTIVE-00001',
+            'status' => 'menunggu_verifikasi',
+            'disposisi_pic' => 'Iman, Lutfy, Inara',
             'tanggal_disposisi' => now(),
         ]);
+
+        // Closed case should appear in History, NOT in Pemantauan SLA
+        $this->createPermohonan($pemohon, [
+            'nomor_permohonan' => 'W15.AHU.AHU.1.AH.06.09-00003',
+            'status' => 'selesai',
+            'disposisi_pic' => 'Iman, Lutfy, Inara',
+            'tanggal_disposisi' => now(),
+        ]);
+
+        $this->actingAs($kasi)
+            ->get(route('kasi.dashboard'))
+            ->assertOk()
+            ->assertSee('W15.AHU.ACTIVE-00001')
+            ->assertSee('Hari ke-1')
+            ->assertDontSee('W15.AHU.AHU.1.AH.06.09-00003');
 
         $response = $this->actingAs($kasi)->get(route('kasi.history'));
 
         $response->assertOk();
         $response->assertSee('History Layanan');
         $response->assertSee('W15.AHU.AHU.1.AH.06.09-00003');
+        $response->assertDontSee('W15.AHU.ACTIVE-00001');
     }
 
     public function test_kasi_sidebar_badge_shows_perlu_disposisi_count(): void
@@ -211,6 +359,7 @@ class KasiDashboardTest extends TestCase
 
         $this->createPermohonan($pemohon, [
             'nomor_permohonan' => 'W15.AHU.AHU.1.AH.06.09-00018',
+            'status' => 'selesai',
             'disposisi_pic' => 'Iman, S.H.',
             'tanggal_disposisi' => '2025-05-28 10:00:00',
             'created_at' => '2025-05-28 09:00:00',
@@ -218,6 +367,7 @@ class KasiDashboardTest extends TestCase
 
         $this->createPermohonan($pemohon, [
             'nomor_permohonan' => 'W15.AHU.AHU.1.AH.06.01-00002',
+            'status' => 'selesai',
             'disposisi_pic' => 'Iman, S.H.',
             'tanggal_disposisi' => '2025-05-05 10:00:00',
             'created_at' => '2025-05-05 09:00:00',

@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -157,11 +158,28 @@ class BendaharaPnbpController extends Controller
     }
 
     /**
-     * Proses tindak lanjut verifikasi PNBP (unggah bukti/screenshot web billing AHU atau input NTPN opsional).
+     * Store uploaded AHU billing screenshot/document and delete previous file if replaced.
+     */
+    private function storeVoucherFile(Request $request, Permohonan $permohonan, ?Voucher $voucher = null): ?string
+    {
+        if (! $request->hasFile('file_voucher')) {
+            return null;
+        }
+
+        if (! empty($voucher?->file_voucher)) {
+            Storage::disk('local')->delete($voucher->file_voucher);
+        }
+
+        return $request->file('file_voucher')->store("vouchers/{$permohonan->id}", 'local');
+    }
+
+    /**
+     * Proses tindak lanjut verifikasi PNBP (belum bayar -> reminder pemohon, sudah bayar -> teruskan ke KASI).
      */
     public function tindakLanjut(Request $request, string|int $id): RedirectResponse
     {
         $validated = $request->validate([
+            'status_pembayaran' => ['nullable', 'string', 'in:belum_bayar,sudah_bayar'],
             'ntpn' => ['nullable', 'string', 'min:8', 'max:50'],
             'nominal' => ['nullable', 'numeric', 'min:1000'],
             'tanggal_bayar' => ['nullable', 'date'],
@@ -169,13 +187,14 @@ class BendaharaPnbpController extends Controller
             'file_voucher' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ]);
 
+        if (($validated['status_pembayaran'] ?? 'sudah_bayar') === 'belum_bayar') {
+            return $this->sendReminder($request, $id);
+        }
+
         $permohonan = $this->findPermohonanByRawId($id, ['voucher']);
         $voucher = $permohonan->voucher;
 
-        $filePath = null;
-        if ($request->hasFile('file_voucher')) {
-            $filePath = $request->file('file_voucher')->store("vouchers/{$permohonan->id}", 'local');
-        }
+        $filePath = $this->storeVoucherFile($request, $permohonan, $voucher);
 
         if (! $voucher) {
             $voucher = new Voucher([
@@ -198,12 +217,16 @@ class BendaharaPnbpController extends Controller
         }
         $voucher->save();
 
+        if (in_array($permohonan->status, ['draft', 'menunggu_voucher'], true)) {
+            $permohonan->update(['status' => 'menunggu_verifikasi']);
+        }
+
         $user = auth()->user();
         $ntpnText = $voucher->ntpn ? " dengan NTPN {$voucher->ntpn}" : '';
         AuditLogger::log(
             action: 'verifikasi_pnbp',
             permohonan: $permohonan,
-            description: "Bendahara {$user->name} memverifikasi pembayaran PNBP untuk permohonan {$permohonan->nomor_permohonan}{$ntpnText}.",
+            description: "Bendahara {$user->name} memverifikasi pembayaran PNBP untuk permohonan {$permohonan->nomor_permohonan}{$ntpnText} dan melanjutkan layanan ke KASI.",
             resource: $voucher,
             details: [
                 'ntpn' => $voucher->ntpn,
@@ -213,14 +236,19 @@ class BendaharaPnbpController extends Controller
         );
 
         return redirect()->route('bendahara.verifikasi.index')
-            ->with('success', "Verifikasi PNBP layanan {$permohonan->nomor_permohonan} berhasil disimpan!".($voucher->ntpn ? " NTPN: {$voucher->ntpn}." : ''));
+            ->with('success', "Verifikasi PNBP layanan {$permohonan->nomor_permohonan} berhasil dan layanan dilanjutkan ke KASI!".($voucher->ntpn ? " NTPN: {$voucher->ntpn}." : ''));
     }
 
     /**
-     * Kirim reminder pembayaran PNBP ke email & akun pemohon.
+     * Kirim reminder pembayaran PNBP ke email & akun pemohon (opsional melampirkan SS cek AHU belum bayar).
      */
     public function sendReminder(Request $request, string|int $id): RedirectResponse
     {
+        $request->validate([
+            'file_voucher' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ]);
+
         $permohonan = $this->findPermohonanByRawId($id, ['user', 'pewasiat', 'voucher']);
         $voucher = $permohonan->voucher;
 
@@ -229,12 +257,15 @@ class BendaharaPnbpController extends Controller
                 ->with('error', "Permohonan {$permohonan->nomor_permohonan} sudah berstatus lunas.");
         }
 
+        $filePath = $this->storeVoucherFile($request, $permohonan, $voucher);
+
         if (! $voucher) {
             $voucher = Voucher::create([
                 'permohonan_id' => $permohonan->id,
                 'nomor_voucher' => 'VCH-'.date('Ymd').'-'.str_pad((string) $permohonan->id, 4, '0', STR_PAD_LEFT),
                 'nominal' => Voucher::DEFAULT_TARIF_PNBP,
                 'status_pembayaran' => 'belum_bayar',
+                'file_voucher' => $filePath,
             ]);
         }
 
@@ -257,11 +288,21 @@ class BendaharaPnbpController extends Controller
             }
         }
 
-        $voucher->forceFill([
+        $voucherUpdate = [
             'nominal' => $nominalTagihan,
+            'status_pembayaran' => 'belum_bayar',
             'reminder_sent_at' => now(),
             'reminder_count' => (int) ($voucher->reminder_count ?? 0) + 1,
-        ])->save();
+        ];
+
+        if ($filePath) {
+            $voucherUpdate['file_voucher'] = $filePath;
+        }
+        if ($request->filled('catatan')) {
+            $voucherUpdate['catatan'] = (string) $request->input('catatan');
+        }
+
+        $voucher->forceFill($voucherUpdate)->save();
 
         $bendahara = $request->user();
         AuditLogger::log(
@@ -273,6 +314,7 @@ class BendaharaPnbpController extends Controller
                 'reminder_count' => $voucher->reminder_count,
                 'recipient_email' => $permohonan->user?->email,
                 'nominal' => $nominalTagihan,
+                'has_file_voucher' => ! empty($voucher->file_voucher),
             ]
         );
 

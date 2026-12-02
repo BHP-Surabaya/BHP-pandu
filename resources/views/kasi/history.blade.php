@@ -437,14 +437,23 @@
                                     {{ $item['durasi_layanan'] ?? '3 hari kerja' }}
                                 </td>
 
-                                <!-- Hasil Column (Selesai Pill & Subtext) -->
+                                <!-- Hasil Column (Selesai / Ditolak Pill & Subtext) -->
                                 <td class="py-4 px-6 whitespace-nowrap">
-                                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f0fdf4] text-[#15803d] border border-[#dcfce7] text-[11px] font-bold">
-                                        <svg class="w-3.5 h-3.5 text-[#15803d]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                        </svg>
-                                        <span>Selesai</span>
-                                    </div>
+                                    @if (($item['status'] ?? 'Selesai') === 'Permohonan Ditolak')
+                                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">
+                                            <svg class="w-3.5 h-3.5 text-rose-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                            </svg>
+                                            <span>Ditolak</span>
+                                        </div>
+                                    @else
+                                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f0fdf4] text-[#15803d] border border-[#dcfce7] text-[11px] font-bold">
+                                            <svg class="w-3.5 h-3.5 text-[#15803d]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                            </svg>
+                                            <span>Selesai</span>
+                                        </div>
+                                    @endif
                                     <div class="text-[10px] text-gray-400 mt-1 font-normal">
                                         {{ $item['keterangan_hasil'] ?? 'Dikirim ke akun pemohon' }}
                                     </div>

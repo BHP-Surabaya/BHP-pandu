@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use App\Services\GoogleAuthenticatorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class TwoFactorAuthenticationTest extends TestCase
@@ -210,5 +211,26 @@ class TwoFactorAuthenticationTest extends TestCase
                 'code' => $code,
             ])
             ->assertForbidden();
+    }
+
+    public function test_user_with_undecryptable_google_2fa_secret_redirects_to_setup_without_error(): void
+    {
+        $user = User::factory()->create([
+            'google2fa_enabled_at' => now(),
+        ]);
+
+        // Simulate a secret encrypted under a different APP_KEY or corrupted payload.
+        DB::table('users')
+            ->where('id', $user->id)
+            ->update(['google2fa_secret' => 'eyJpdiI6ImludmFsaWQiLCJ2YWx1ZSI6ImludmFsaWQiLCJtYWMiOiJpbnZhbGlkIiwidGFnIjoiIn0=']);
+
+        $freshUser = $user->fresh();
+        $this->assertFalse($freshUser->hasGoogle2faEnabled());
+        $this->assertNull($freshUser->google2fa_secret);
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect(route('two-factor.setup', absolute: false));
     }
 }

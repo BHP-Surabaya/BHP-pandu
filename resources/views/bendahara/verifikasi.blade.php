@@ -12,6 +12,7 @@
         copiedItemNomor: null,
 
         form: {
+            statusPembayaran: 'belum_bayar',
             ntpn: '',
             nominal: '',
             tanggal_bayar: '{{ now()->format('Y-m-d') }}',
@@ -23,6 +24,7 @@
 
         openTindakLanjutModal(item) {
             this.selectedItem = item;
+            this.form.statusPembayaran = item.status_pnbp === 'sudah_bayar' ? 'sudah_bayar' : 'belum_bayar';
             this.form.ntpn = item.ntpn || '';
             this.form.nominal = item.nominal_tagihan || 500000;
             this.form.tanggal_bayar = item.tanggal_bayar_iso || '{{ now()->format('Y-m-d') }}';
@@ -304,21 +306,21 @@
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-gray-50/75 border-b border-gray-100 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
-                            <th scope="col" class="py-3.5 px-3.5">Nomor Layanan</th>
-                            <th scope="col" class="py-3.5 px-3">Voucher PNBP</th>
-                            <th scope="col" class="py-3.5 px-3">Nama Pemohon</th>
-                            <th scope="col" class="py-3.5 px-3">Nama Pewasiat</th>
-                            <th scope="col" class="py-3.5 px-3">Tgl Masuk</th>
-                            <th scope="col" class="py-3.5 px-3">Status PNBP</th>
-                            <th scope="col" class="py-3.5 px-3">Keterangan</th>
-                            <th scope="col" class="py-3.5 px-3.5 text-center">Tindak Lanjut</th>
+                            <th scope="col" class="py-3.5 px-3">Nomor Layanan</th>
+                            <th scope="col" class="py-3.5 px-2.5">Voucher PNBP</th>
+                            <th scope="col" class="py-3.5 px-2.5">Nama Pemohon</th>
+                            <th scope="col" class="py-3.5 px-2.5">Nama Pewasiat</th>
+                            <th scope="col" class="py-3.5 px-2.5 whitespace-nowrap">Tgl Masuk</th>
+                            <th scope="col" class="py-3.5 px-2.5 whitespace-nowrap">Status PNBP</th>
+                            <th scope="col" class="py-3.5 px-2.5">Keterangan</th>
+                            <th scope="col" class="py-3.5 px-3 text-center whitespace-nowrap">Tindak Lanjut</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 text-xs">
                         @forelse ($pnbpList as $item)
                             <tr class="hover:bg-blue-50/30 transition-colors duration-150">
                                 <!-- 1. Nomor Layanan -->
-                                <td class="py-3.5 px-3.5 whitespace-nowrap align-middle">
+                                <td class="py-3.5 px-3 whitespace-nowrap align-middle">
                                     <div class="inline-flex items-center gap-1.5">
                                         <span class="font-mono font-bold text-gray-900 text-xs select-all">
                                             {{ $item['nomor_layanan'] }}
@@ -345,9 +347,9 @@
                                 </td>
 
                                 <!-- 2. Voucher PNBP -->
-                                <td class="py-3.5 px-3 whitespace-nowrap align-middle">
+                                <td class="py-3.5 px-2.5 whitespace-nowrap align-middle">
                                     <div class="inline-flex items-center gap-1.5">
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200/80 font-mono text-[11px] font-bold select-all">
+                                        <span class="font-mono text-[11px] font-semibold text-blue-700 select-all">
                                             {{ $item['nomor_voucher'] ?? '-' }}
                                         </span>
                                         @if (!empty($item['nomor_voucher']) && $item['nomor_voucher'] !== '-')
@@ -371,49 +373,44 @@
                                 </td>
 
                                 <!-- 3. Nama Pemohon -->
-                                <td class="py-3.5 px-3 align-middle max-w-[170px]">
-                                    <div class="flex items-center gap-2">
-                                        <div class="w-7 h-7 rounded-full bg-blue-100 text-blue-800 font-bold text-[11px] flex items-center justify-center shrink-0">
-                                            {{ strtoupper(substr($item['nama_pemohon'] ?? 'P', 0, 2)) }}
-                                        </div>
-                                        <span class="font-bold text-gray-900 leading-snug truncate" title="{{ $item['nama_pemohon'] }}">
-                                            {{ $item['nama_pemohon'] }}
-                                        </span>
-                                    </div>
+                                <td class="py-3.5 px-2.5 align-middle max-w-[140px]">
+                                    <span class="font-bold text-gray-900 leading-snug block truncate" title="{{ $item['nama_pemohon'] }}">
+                                        {{ $item['nama_pemohon'] }}
+                                    </span>
                                 </td>
 
                                 <!-- 4. Nama Pewasiat -->
-                                <td class="py-3.5 px-3 align-middle max-w-[200px]">
+                                <td class="py-3.5 px-2.5 align-middle max-w-[165px]">
                                     <span class="font-medium text-gray-800 leading-snug block truncate" title="{{ $item['nama_pewasiat'] ?: '-' }}">
                                         {{ $item['nama_pewasiat'] ?: '-' }}
                                     </span>
                                 </td>
 
                                 <!-- 5. Tanggal Masuk Layanan -->
-                                <td class="py-3.5 px-3 whitespace-nowrap align-middle">
+                                <td class="py-3.5 px-2.5 whitespace-nowrap align-middle">
                                     <span class="text-gray-900 font-medium">
                                         {{ $item['tanggal_masuk'] }}
                                     </span>
                                 </td>
 
                                 <!-- 6. Status PNBP -->
-                                <td class="py-3.5 px-3 whitespace-nowrap align-middle">
+                                <td class="py-3.5 px-2.5 whitespace-nowrap align-middle">
                                     @if (($item['status_pnbp'] ?? '') === 'sudah_bayar')
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs">
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                                             <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
                                             </svg>
                                             Sudah Bayar
                                         </span>
                                     @elseif ($item['is_expired'] ?? false)
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80 shadow-2xs">
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80">
                                             <svg class="w-3.5 h-3.5 text-rose-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
                                             </svg>
                                             Lewat SLA
                                         </span>
                                     @else
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80 shadow-2xs">
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80">
                                             <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                                             </svg>
@@ -423,13 +420,13 @@
                                 </td>
 
                                 <!-- 7. Keterangan -->
-                                <td class="py-3.5 px-3 align-middle max-w-[200px]">
+                                <td class="py-3.5 px-2.5 align-middle min-w-[155px]">
                                     @if (($item['status_pnbp'] ?? '') === 'sudah_bayar')
-                                        <span class="text-xs font-semibold text-emerald-700 block">
+                                        <span class="text-xs font-semibold text-emerald-700 block whitespace-nowrap">
                                             Terverifikasi Lunas
                                         </span>
                                         @if (!empty($item['ntpn']))
-                                            <span class="text-[11px] font-mono text-gray-500 block mt-0.5">NTPN: {{ $item['ntpn'] }}</span>
+                                            <span class="text-[11px] font-mono text-gray-500 block mt-0.5 whitespace-nowrap">NTPN: {{ $item['ntpn'] }}</span>
                                         @endif
                                     @elseif ($item['is_expired'] ?? false)
                                         <span class="text-xs font-semibold text-rose-600 block">
@@ -439,7 +436,7 @@
                                             Tanggung jawab Bendahara (kelolosan verifikasi)
                                         </span>
                                     @else
-                                        <span class="text-xs font-semibold text-amber-700 block">
+                                        <span class="text-xs font-semibold text-amber-700 block whitespace-nowrap">
                                             Reminder ke Pemohon
                                         </span>
                                         @if (($item['reminder_count'] ?? 0) > 0)
@@ -447,60 +444,43 @@
                                                 Terkirim {{ $item['reminder_count'] }}x @if (!empty($item['reminder_sent_at']))({{ $item['reminder_sent_at'] }})@endif
                                             </span>
                                         @else
-                                            <span class="text-[11px] text-gray-500 block mt-0.5">Belum ada reminder terkirim</span>
+                                            <span class="text-[11px] text-gray-500 block mt-0.5 whitespace-nowrap">Belum ada reminder terkirim</span>
+                                        @endif
+                                        @if (!empty($item['file_voucher_url']))
+                                            <a href="{{ $item['file_voucher_url'] }}" target="_blank" class="text-[11px] font-semibold text-[#1d68d8] hover:underline inline-block mt-0.5 whitespace-nowrap">
+                                                Lihat SS Cek AHU
+                                            </a>
                                         @endif
                                     @endif
                                 </td>
 
                                 <!-- 8. Tindak Lanjut -->
-                                <td class="py-3.5 px-3.5 text-center whitespace-nowrap align-middle">
-                                    <div class="inline-flex items-center justify-center gap-1.5">
-                                        @if (($item['status_pnbp'] ?? '') === 'sudah_bayar')
-                                            <button type="button" 
-                                                    @click="openTindakLanjutModal({{ json_encode($item) }})"
-                                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition hover:shadow cursor-pointer">
-                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
-                                                </svg>
-                                                <span>Perbarui</span>
-                                            </button>
-                                        @else
-                                            <!-- Tombol Kirim Reminder ke Pemohon -->
-                                            <form method="POST" action="{{ route('bendahara.verifikasi.reminder', $item['id']) }}" class="inline">
-                                                @csrf
-                                                <button type="submit"
-                                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50/90 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition cursor-pointer"
-                                                        title="Kirim reminder pembayaran ke email &amp; akun pemohon">
-                                                    <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
-                                                    </svg>
-                                                    <span>{{ ($item['reminder_count'] ?? 0) > 0 ? 'Reminder Lagi' : 'Kirim Reminder' }}</span>
-                                                </button>
-                                            </form>
-
-                                            <!-- Tombol Cek Web Billing AHU Online -->
+                                <td class="py-3.5 px-3 text-center whitespace-nowrap align-middle">
+                                    @if (($item['status_pnbp'] ?? '') === 'sudah_bayar')
+                                        <span class="text-xs font-medium text-gray-400">&mdash;</span>
+                                    @else
+                                        <div class="inline-flex items-center justify-center gap-1.5">
                                             <a href="https://ahu.go.id/billing/voucher"
                                                target="_blank"
                                                rel="noopener noreferrer"
-                                               class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition cursor-pointer"
+                                               class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition cursor-pointer"
                                                title="Cek status voucher di Web Billing AHU Online">
-                                                <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <svg class="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
                                                 </svg>
                                                 <span>Cek AHU</span>
                                             </a>
 
-                                            <!-- Tombol Verifikasi: Membuka Form Input NTPN & Upload Bukti Voucher -->
                                             <button type="button" 
                                                     @click="openTindakLanjutModal({{ json_encode($item) }})"
-                                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition hover:shadow cursor-pointer">
+                                                    class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition hover:shadow cursor-pointer">
                                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                                 </svg>
                                                 <span>Verifikasi</span>
                                             </button>
-                                        @endif
-                                    </div>
+                                        </div>
+                                    @endif
                                 </td>
                             </tr>
                         @empty
@@ -557,7 +537,7 @@
                                 Verifikasi Pembayaran PNBP
                             </h3>
                             <p class="text-xs text-slate-500 font-normal mt-0.5">
-                                Unggah screenshot hasil cek billing AHU lalu klik Verifikasi PNBP.
+                                Pilih status hasil cek Web Billing AHU lalu lengkapi bukti yang diperlukan.
                             </p>
                         </div>
                     </div>
@@ -571,11 +551,12 @@
                 </div>
 
                 <!-- Form Tindak Lanjut -->
-                <form :action="'{{ url('/bendahara/verifikasi-pnbp') }}/' + (selectedItem ? selectedItem.id : '') + '/tindak-lanjut'" 
+                <form :action="selectedItem ? ('{{ url('/bendahara/verifikasi-pnbp') }}/' + selectedItem.id + (form.statusPembayaran === 'belum_bayar' ? '/reminder' : '/tindak-lanjut')) : '#'" 
                       method="POST" 
                       enctype="multipart/form-data" 
                       class="flex flex-col flex-1 overflow-hidden">
                     @csrf
+                    <input type="hidden" name="status_pembayaran" :value="form.statusPembayaran" />
 
                     <!-- Modal Body Scrollable -->
                     <div class="p-6 sm:p-7 space-y-5 overflow-y-auto custom-scrollbar flex-1">
@@ -666,11 +647,59 @@
                             </div>
                         </template>
 
+                        <!-- 2 Switch Status Pembayaran (Belum Bayar vs Sudah Bayar) -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-2">
+                                Status Hasil Cek Web Billing AHU
+                            </label>
+                            <div class="grid grid-cols-2 gap-2.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200/80">
+                                <button type="button"
+                                        @click="form.statusPembayaran = 'belum_bayar'"
+                                        :class="form.statusPembayaran === 'belum_bayar' ? 'bg-white text-amber-700 border-amber-300 shadow-xs ring-1 ring-amber-200' : 'bg-transparent text-slate-500 border-transparent hover:text-slate-700'"
+                                        class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span>Belum Bayar</span>
+                                </button>
+                                <button type="button"
+                                        @click="form.statusPembayaran = 'sudah_bayar'"
+                                        :class="form.statusPembayaran === 'sudah_bayar' ? 'bg-white text-emerald-700 border-emerald-300 shadow-xs ring-1 ring-emerald-200' : 'bg-transparent text-slate-500 border-transparent hover:text-slate-700'"
+                                        class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                    </svg>
+                                    <span>Sudah Bayar</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Input NTPN (Hanya saat Sudah Bayar) -->
+                        <template x-if="form.statusPembayaran === 'sudah_bayar'">
+                            <div>
+                                <label for="input_ntpn" class="block text-xs font-bold text-slate-700 mb-1.5">
+                                    Nomor Transaksi Penerimaan Negara (NTPN)
+                                </label>
+                                <input id="input_ntpn"
+                                       type="text"
+                                       name="ntpn"
+                                       x-model="form.ntpn"
+                                       minlength="8"
+                                       maxlength="50"
+                                       placeholder="Masukkan NTPN (contoh: 261023B999888777)"
+                                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition uppercase" />
+                                <p class="text-[11px] text-slate-400 mt-1">
+                                    Isi kode NTPN dari Web Billing AHU / bukti pembayaran resmi, lalu lanjutkan layanan ke KASI.
+                                </p>
+                            </div>
+                        </template>
+
                         <!-- Unggah Screenshot / Bukti Cek Web Billing AHU -->
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-1.5">
                                 <label class="block text-xs font-bold text-slate-700">
-                                    Unggah Screenshot / Bukti Web AHU <span class="text-slate-400 font-normal">(JPG, PNG, PDF maks. 5MB)</span>
+                                    <span x-text="form.statusPembayaran === 'belum_bayar' ? 'Unggah Screenshot Cek AHU (Belum Bayar)' : 'Unggah Screenshot / Bukti Web AHU (Sudah Bayar)'"></span>
+                                    <span class="text-slate-400 font-normal">(JPG, PNG, PDF maks. 5MB)</span>
                                 </label>
                                 <a x-show="selectedItem?.file_voucher_url"
                                    :href="selectedItem?.file_voucher_url"
@@ -703,7 +732,7 @@
                                         </svg>
                                     </div>
                                     <p class="text-xs font-bold text-slate-800">
-                                        <span class="text-[#1d68d8] group-hover:underline">Pilih screenshot / bukti AHU</span> atau seret file ke sini
+                                        <span class="text-[#1d68d8] group-hover:underline" x-text="form.statusPembayaran === 'belum_bayar' ? 'Pilih screenshot cek AHU belum bayar' : 'Pilih screenshot / bukti AHU sudah bayar'"></span> atau seret file ke sini
                                     </p>
                                     <p class="text-[11px] text-slate-400 mt-0.5">
                                         Format didukung: JPG, PNG, atau PDF (Maksimal 5 MB)
@@ -723,7 +752,7 @@
                                         <div class="min-w-0">
                                             <p class="text-xs font-bold text-slate-900 truncate" x-text="form.fileName"></p>
                                             <div class="flex items-center gap-2 mt-0.5 text-[11px]">
-                                                <span class="text-emerald-700 font-semibold">Siap diverifikasi</span>
+                                                <span class="text-emerald-700 font-semibold" x-text="form.statusPembayaran === 'belum_bayar' ? 'Siap lampirkan & kirim reminder' : 'Siap lanjutkan ke KASI'"></span>
                                                 <span class="text-slate-300">·</span>
                                                 <span class="text-slate-500 font-mono" x-text="form.fileSize"></span>
                                             </div>
@@ -757,11 +786,24 @@
                             Batal
                         </button>
                         <button type="submit" 
-                                class="px-5 py-2.5 rounded-xl bg-[#1d68d8] hover:bg-blue-700 text-white text-xs font-bold shadow-sm hover:shadow transition active:scale-95 cursor-pointer flex items-center gap-2">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                            </svg>
-                            <span>Verifikasi PNBP</span>
+                                :class="form.statusPembayaran === 'belum_bayar' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#1d68d8] hover:bg-blue-700'"
+                                class="px-5 py-2.5 rounded-xl text-white text-xs font-bold shadow-sm hover:shadow transition active:scale-95 cursor-pointer flex items-center gap-2">
+                            <template x-if="form.statusPembayaran === 'belum_bayar'">
+                                <span class="inline-flex items-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+                                    </svg>
+                                    <span>Reminder ke Pemohon</span>
+                                </span>
+                            </template>
+                            <template x-if="form.statusPembayaran === 'sudah_bayar'">
+                                <span class="inline-flex items-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                                    </svg>
+                                    <span>Lanjutkan Layanan ke KASI</span>
+                                </span>
+                            </template>
                         </button>
                     </div>
                 </form>

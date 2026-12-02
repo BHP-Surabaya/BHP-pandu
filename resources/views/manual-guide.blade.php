@@ -85,7 +85,7 @@
                         <p class="mt-1 text-xs leading-relaxed text-gray-600 sm:text-sm">
                             Unggah dokumen yang sesuai dengan perkara: Surat Kuasa, Akta Kematian, Surat Keterangan Wasiat, Akta Penyimpanan Wasiat,
                             Akta Perkawinan/Buku Nikah, Akta Lahir serta KTP/KK pasangan dan anak, dan dokumen tambahan bila diperlukan.
-                            Format yang diterima PDF, JPG, JPEG, atau PNG; maksimum 10 MB per berkas. Pastikan hasil pindai terbaca jelas.
+                            Format yang diterima hanya PDF; maksimum 10 MB per berkas. Pastikan hasil pindai terbaca jelas.
                         </p>
                     </article>
 

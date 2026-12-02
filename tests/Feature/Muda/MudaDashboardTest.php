@@ -137,6 +137,17 @@ class MudaDashboardTest extends TestCase
         $response->assertSee('Verifikasi Data Pewasiat');
         $response->assertSee('Daftar Pusat Wasiat, Ditjen AHU');
         $response->assertSee('Verifikasi data dan informasi para Ahli Waris');
+        $response->assertSeeInOrder([
+            'lg:h-[calc(100vh-3.75rem)]',
+            'grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch shrink-0',
+            'Data Input Pemohon',
+            'Dokumen Persyaratan',
+            'lg:h-[clamp(295px,40vh,410px)]',
+            'Verifikasi Data Input dan Persyaratan',
+            'lg:flex-1 lg:min-h-0 lg:overflow-y-auto',
+        ], false);
+        $response->assertSee('Kirim Permintaan Perbaikan ke Pemohon');
+        $response->assertSee('Lolos Semua (Iya) — Lanjutkan ke Penjadwalan / Madya');
     }
 
     public function test_pemohon_cannot_view_muda_verifikasi_detail_page(): void
@@ -193,5 +204,26 @@ class MudaDashboardTest extends TestCase
 
         $response->assertRedirect(route('muda.dashboard'));
         $response->assertSessionHas('success');
+    }
+
+    public function test_muda_tindak_lanjut_tidak_stores_structured_revision_notes(): void
+    {
+        $muda = $this->createKuratorMudaUser();
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon);
+
+        $response = $this->actingAs($muda)->post(route('muda.tindak-lanjut', ['id' => $permohonan->id]), [
+            'status' => 'revisi',
+            'p_3_b' => 'tidak',
+            'perbaikan' => [
+                'p_3_b' => 'Surat Keterangan DPW Ditjen AHU perlu diunggah ulang versi terbaru.',
+            ],
+        ]);
+
+        $response->assertRedirect(route('muda.dashboard'));
+        $permohonan->refresh();
+        $this->assertSame('revisi', $permohonan->status);
+        $this->assertStringContainsString('Poin 3.b', (string) $permohonan->catatan_revisi);
+        $this->assertStringContainsString('Surat Keterangan DPW Ditjen AHU perlu diunggah ulang versi terbaru.', (string) $permohonan->catatan_revisi);
     }
 }
