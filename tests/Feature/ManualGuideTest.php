@@ -33,4 +33,26 @@ class ManualGuideTest extends TestCase
             ->assertSee('Perlu Revisi')
             ->assertSee('masih dalam pengembangan');
     }
+
+    public function test_master_admin_can_view_admin_manual_guide_and_sidebar_menu(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'master_admin',
+            'status_akun' => 'master_admin',
+            'status_verifikasi' => 'terverifikasi',
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('manual-guide'));
+
+        $response->assertOk()
+            ->assertSee('Panduan Master Admin')
+            ->assertSee('Verifikasi Berkas Akun')
+            ->assertSee('Menemukan akun yang perlu dikelola')
+            ->assertSee('Memeriksa dan memutuskan pengajuan')
+            ->assertSee('Mengubah status akun atau menghapus akun')
+            ->assertSee('Data Permohonan')
+            ->assertSee('Profil dan keamanan')
+            ->assertSee('Penghapusan akun bersifat permanen')
+            ->assertDontSee('Panduan dari pembuatan akun sampai pemantauan permohonan layanan BHP Surabaya.');
+    }
 }

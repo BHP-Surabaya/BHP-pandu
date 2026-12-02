@@ -1,17 +1,98 @@
 <x-portal-layout>
     <x-slot name="title">
-        Manual Guide - PanduBHP
+        {{ Auth::user()?->isMasterAdmin() ? 'Panduan Master Admin' : 'Manual Guide' }} - PanduBHP
     </x-slot>
 
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div class="mb-6">
             <h2 class="text-2xl font-bold text-[#0c2a55] tracking-tight">
-                Panduan Penggunaan Aplikasi
+                {{ Auth::user()?->isMasterAdmin() ? 'Panduan Master Admin' : 'Panduan Penggunaan Aplikasi' }}
             </h2>
             <p class="text-xs sm:text-sm text-gray-500 mt-1">
-                Panduan dari pembuatan akun sampai pemantauan permohonan layanan BHP Surabaya.
+                @if (Auth::user()?->isMasterAdmin())
+                    Petunjuk ringkas untuk mengelola akun, memeriksa pengajuan profesi, dan menjaga akses admin.
+                @else
+                    Panduan dari pembuatan akun sampai pemantauan permohonan layanan BHP Surabaya.
+                @endif
             </p>
         </div>
+
+        @if (Auth::user()?->isMasterAdmin())
+            <nav class="mb-5 flex flex-wrap gap-2 text-xs font-semibold">
+                <a href="#mulai-admin" class="rounded-full border border-gray-200 bg-white px-3 py-2 text-[#0c2a55] hover:border-blue-300">Mulai</a>
+                <a href="#kelola-akun" class="rounded-full border border-gray-200 bg-white px-3 py-2 text-[#0c2a55] hover:border-blue-300">Kelola akun</a>
+                <a href="#tinjau-pengajuan" class="rounded-full border border-gray-200 bg-white px-3 py-2 text-[#0c2a55] hover:border-blue-300">Tinjau berkas</a>
+                <a href="#status-akun" class="rounded-full border border-gray-200 bg-white px-3 py-2 text-[#0c2a55] hover:border-blue-300">Ubah status</a>
+                <a href="#data-permohonan-admin" class="rounded-full border border-gray-200 bg-white px-3 py-2 text-[#0c2a55] hover:border-blue-300">Data permohonan</a>
+                <a href="#keamanan-admin" class="rounded-full border border-gray-200 bg-white px-3 py-2 text-[#0c2a55] hover:border-blue-300">Profil &amp; keamanan</a>
+            </nav>
+
+            <div class="space-y-5">
+                <section id="mulai-admin" class="scroll-mt-6 rounded-xl border border-blue-200 bg-blue-50 p-5 sm:p-6">
+                    <h3 class="text-base font-bold text-[#0c2a55]">Selamat datang, Master Admin</h3>
+                    <p class="mt-2 text-xs leading-relaxed text-blue-950 sm:text-sm">
+                        Tugas utama Master Admin adalah meninjau dokumen legalitas akun Notaris/Pengacara dan mengelola status akun pengguna.
+                        Setelah masuk, pilih <strong>Verifikasi Berkas Akun</strong> di sidebar. Angka pada menu menunjukkan jumlah pengajuan yang menunggu pemeriksaan.
+                        Gunakan menu <strong>Data Permohonan</strong> untuk membuka histori yang terkait dengan akun yang sedang login.
+                    </p>
+                </section>
+
+                <section id="kelola-akun" class="scroll-mt-6 rounded-xl border border-gray-200/80 bg-white p-5 shadow-sm sm:p-6">
+                    <h3 class="text-base font-bold text-[#0c2a55]">1. Menemukan akun yang perlu dikelola</h3>
+                    <ol class="mt-4 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-gray-600 sm:text-sm">
+                        <li>Pilih <strong>Verifikasi Berkas Akun</strong>. Kartu ringkasan menunjukkan jumlah semua akun, akun Notaris, Pengacara, Perorangan, antrean verifikasi, dan pegawai. Pilih kartu atau tab untuk menyaring daftar.</li>
+                        <li>Gunakan kotak pencarian untuk mencari nama, email, nomor telepon, pekerjaan, atau NIK. Pilih <strong>Cari</strong>; pilih <strong>Reset</strong> untuk menghapus pencarian.</li>
+                        <li>Tab <strong>Semua Akun</strong>, <strong>Notaris</strong>, <strong>Pengacara</strong>, <strong>Perorangan</strong>, <strong>Menunggu Verifikasi</strong>, <strong>Ditolak</strong>, dan <strong>Pegawai</strong> membantu mempersempit hasil. Daftar ditampilkan per halaman.</li>
+                        <li>Untuk melihat pengajuan profesi, buka bagian akun pengguna dan pilih <strong>Tinjau</strong> pada baris yang sesuai. Bagian pegawai hanya untuk melihat daftar pegawai; pengajuan profesi pegawai tidak diproses sebagai akun pemohon.</li>
+                    </ol>
+                </section>
+
+                <section id="tinjau-pengajuan" class="scroll-mt-6 rounded-xl border border-gray-200/80 bg-white p-5 shadow-sm sm:p-6">
+                    <h3 class="text-base font-bold text-[#0c2a55]">2. Memeriksa dan memutuskan pengajuan</h3>
+                    <ol class="mt-4 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-gray-600 sm:text-sm">
+                        <li>Pada halaman detail, cocokkan identitas pendaftar dengan dokumen yang diunggah. Buka dokumen dan pastikan nama, nomor, masa berlaku, serta keterbacaannya sesuai.</li>
+                        <li>Jika persyaratan lengkap dan sesuai, pilih <strong>Setujui Pengajuan</strong>. Akun akan diaktifkan sesuai jenis profesi yang diajukan.</li>
+                        <li>Jika berkas tidak sesuai atau belum lengkap, pilih <strong>Tolak Pengajuan</strong> dan tulis catatan yang jelas serta membantu. Catatan minimal 5 karakter dan akan menjadi informasi tindak lanjut.</li>
+                        <li>Gunakan tombol kembali untuk kembali ke daftar. Pesan di bagian atas halaman memberi tahu apakah tindakan berhasil.</li>
+                    </ol>
+                    <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-950 sm:text-sm">
+                        Periksa dokumen dengan cermat sebelum menyetujui atau menolak. Persetujuan membuka status profesi pada akun; penolakan mengembalikan status akun ke Perorangan.
+                    </div>
+                </section>
+
+                <section id="status-akun" class="scroll-mt-6 rounded-xl border border-gray-200/80 bg-white p-5 shadow-sm sm:p-6">
+                    <h3 class="text-base font-bold text-[#0c2a55]">3. Mengubah status akun atau menghapus akun</h3>
+                    <ol class="mt-4 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-gray-600 sm:text-sm">
+                        <li>Pada daftar akun pengguna, pilih tindakan <strong>Ubah Status</strong>, tentukan Perorangan, Notaris, atau Pengacara, lalu konfirmasi. Gunakan ini jika ada dasar pemeriksaan untuk memperbaiki atau memindahkan status akun.</li>
+                        <li>Tambahkan catatan bila perlu agar alasan perubahan tercatat. Perubahan ke Notaris/Pengacara menandai akun sebagai terverifikasi dan memperbarui jenis akun.</li>
+                        <li>Pilih <strong>Hapus</strong> hanya jika akun memang harus dihapus. Periksa nama akun pada dialog konfirmasi sebelum melanjutkan. Akun Master Admin, termasuk akun yang sedang digunakan, tidak dapat dihapus.</li>
+                    </ol>
+                    <p class="mt-3 rounded-lg bg-red-50 p-3 text-xs leading-relaxed text-red-900 sm:text-sm">
+                        Penghapusan akun bersifat permanen dan dokumen legalitas yang tersimpan ikut dibersihkan. Pastikan tindakan ini benar sebelum mengonfirmasi.
+                    </p>
+                </section>
+
+                <section id="data-permohonan-admin" class="scroll-mt-6 rounded-xl border border-gray-200/80 bg-white p-5 shadow-sm sm:p-6">
+                    <h3 class="text-base font-bold text-[#0c2a55]">4. Data Permohonan</h3>
+                    <p class="mt-2 text-xs leading-relaxed text-gray-600 sm:text-sm">
+                        Menu ini membuka histori permohonan yang dibuat oleh akun yang sedang login, lengkap dengan informasi status dan bukti pembayaran yang terkait. Menu ini bukan daftar seluruh permohonan pengguna dan tidak menyediakan tindakan verifikasi permohonan untuk Master Admin.
+                        Untuk memeriksa akun dan berkas profesi, gunakan <strong>Verifikasi Berkas Akun</strong>.
+                    </p>
+                </section>
+
+                <section id="keamanan-admin" class="scroll-mt-6 rounded-xl border border-gray-200/80 bg-white p-5 shadow-sm sm:p-6">
+                    <h3 class="text-base font-bold text-[#0c2a55]">5. Profil dan keamanan</h3>
+                    <p class="mt-2 text-xs leading-relaxed text-gray-600 sm:text-sm">
+                        Buka <a href="{{ route('profile.edit') }}" class="font-semibold text-[#0066d6] underline">Profil Akun</a> untuk memperbarui informasi akun dan kata sandi atau mengelola Google Authenticator.
+                        Jangan membagikan kata sandi, kode autentikasi, QR, atau kunci setup. Jika menggunakan perangkat bersama, pilih <strong>Keluar</strong> setelah selesai.
+                    </p>
+                </section>
+
+                <a href="{{ route('admin.verifikasi.index') }}" class="inline-flex items-center justify-center rounded-xl bg-[#0066d6] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0055b8] sm:text-sm">
+                    Kembali ke Verifikasi Berkas Akun
+                </a>
+            </div>
+        @else
 
         <nav class="mb-5 flex flex-wrap gap-2 text-xs font-semibold">
             <a href="#akun" class="rounded-full border border-gray-200 bg-white px-3 py-2 text-[#0c2a55] hover:border-blue-300">Akun &amp; akses</a>
@@ -195,5 +276,6 @@
                 </a>
             </div>
         </div>
+        @endif
     </div>
 </x-portal-layout>
