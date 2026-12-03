@@ -60,6 +60,8 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        $this->call(KasubbagAccountSeeder::class);
+
         // Akun JFKK Pertama (Kurator Keperdataan Pertama)
         User::firstOrCreate(
             ['email' => 'jfkk.pertama@pandubhp.go.id'],

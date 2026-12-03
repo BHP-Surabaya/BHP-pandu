@@ -108,6 +108,17 @@ class SecureDocumentTest extends TestCase
         }
     }
 
+    public function test_kasubbag_monitor_can_view_activity_but_not_private_service_documents(): void
+    {
+        $pemohon = $this->createPemohonUser();
+        $dokumen = $this->createPermohonanWithDokumen($pemohon);
+        $kasubbag = $this->createBhpStaff('kasubbag');
+
+        $response = $this->actingAs($kasubbag)->get(route('secure.dokumen.show', $dokumen->id));
+
+        $response->assertForbidden();
+    }
+
     public function test_pemohon_can_download_their_own_dokumen(): void
     {
         $pemohon = $this->createPemohonUser();
