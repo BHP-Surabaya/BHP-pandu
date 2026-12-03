@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Madya;
 
+use App\Models\Dokumen;
 use App\Models\Permohonan;
 use App\Models\Pewasiat;
 use App\Models\User;
@@ -330,6 +331,11 @@ class MadyaDashboardTest extends TestCase
         ], false);
         $response->assertSee('Kirim Permintaan Perbaikan ke Pemohon');
         $response->assertSee('Lolos Semua (Iya) — Selesaikan Tahap Verifikasi');
+        $response->assertSee('<input type="hidden" name="status"', false);
+        $response->assertDontSee('Hasil Telaah Persyaratan');
+        $response->assertDontSee('Setujui Persyaratan Dokumen');
+        $response->assertDontSee('Minta Perbaikan / Revisi ke Pemohon');
+        $response->assertDontSee('Catatan Tambahan Verifikator');
     }
 
     public function test_pemohon_cannot_view_madya_verifikasi_detail_page(): void
@@ -376,5 +382,46 @@ class MadyaDashboardTest extends TestCase
         $this->assertSame('revisi', $permohonan->status);
         $this->assertStringContainsString('Poin 4.c', (string) $permohonan->catatan_revisi);
         $this->assertStringContainsString('Nama ahli waris di KK berbeda dengan penetapan pengadilan.', (string) $permohonan->catatan_revisi);
+    }
+
+    public function test_madya_verifikasi_detail_renders_real_uploaded_document_and_image_preview(): void
+    {
+        Storage::fake('local');
+
+        $madya = $this->createKuratorMadyaUser();
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon);
+
+        $pdfPath = UploadedFile::fake()->create('akta.pdf', 64, 'application/pdf')
+            ->store("dokumens/{$permohonan->id}", 'local');
+        $imgPath = UploadedFile::fake()->image('sidang.jpg', 400, 300)
+            ->store("dokumens/{$permohonan->id}", 'local');
+
+        $dokPdf = Dokumen::create([
+            'permohonan_id' => $permohonan->id,
+            'jenis_dokumen' => 'akta_penyimpanan_wasiat',
+            'file_path' => $pdfPath,
+            'status' => 'diunggah',
+        ]);
+        $dokImg = Dokumen::create([
+            'permohonan_id' => $permohonan->id,
+            'jenis_dokumen' => 'dokumentasi',
+            'file_path' => $imgPath,
+            'status' => 'diunggah',
+        ]);
+
+        $response = $this->actingAs($madya)->get(route('madya.verifikasi.show', ['id' => $permohonan->id]));
+
+        $response->assertOk();
+        $response->assertSee('<iframe :src="currentDoc.url"', false);
+        $response->assertSee('<img :src="currentDoc.url"', false);
+        $response->assertSee(route('secure.dokumen.show', $dokPdf->id));
+        $response->assertSee(route('secure.dokumen.show', $dokImg->id));
+
+        $dokList = $response->viewData('layanan')['dokumen_list'];
+        $this->assertTrue($dokList[0]['is_pdf']);
+        $this->assertFalse($dokList[0]['is_image']);
+        $this->assertTrue($dokList[1]['is_image']);
+        $this->assertFalse($dokList[1]['is_pdf']);
     }
 }

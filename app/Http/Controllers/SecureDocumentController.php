@@ -143,6 +143,9 @@ class SecureDocumentController extends Controller
 
         $fullPath = Storage::disk($disk)->path($filePath);
         $mimeType = Storage::disk($disk)->mimeType($filePath) ?: 'application/pdf';
+        if (strtolower(pathinfo($filePath, PATHINFO_EXTENSION)) === 'pdf' && $mimeType === 'application/octet-stream') {
+            $mimeType = 'application/pdf';
+        }
         $fileName = basename($filePath);
 
         $headers = [

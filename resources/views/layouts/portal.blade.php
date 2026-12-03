@@ -279,18 +279,7 @@
                                 @endif
                             </a>
 
-                            <!-- 2. History Verifikasi -->
-                            <a href="{{ route('petugas.history') }}" 
-                               class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition {{ request()->routeIs('petugas.history*') ? 'bg-[#1d68d8] text-white font-semibold shadow-md' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
-                                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l4 2" />
-                                </svg>
-                                <span>History Verifikasi</span>
-                            </a>
-
-                            <!-- 3. Proses Barcode -->
+                            <!-- 2. Proses Barcode -->
                             <a href="{{ route('petugas.gateway.index') }}" 
                                class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition {{ request()->routeIs('petugas.gateway.index') ? 'bg-[#1d68d8] text-white shadow-md' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
                                 <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -303,6 +292,17 @@
                                         {{ $siapProsesCount }}
                                     </span>
                                 @endif
+                            </a>
+
+                            <!-- 3. History Verifikasi -->
+                            <a href="{{ route('petugas.history') }}" 
+                               class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition {{ request()->routeIs('petugas.history*') ? 'bg-[#1d68d8] text-white font-semibold shadow-md' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
+                                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l4 2" />
+                                </svg>
+                                <span>History Verifikasi</span>
                             </a>
 
                             <!-- 4. History Barcode -->

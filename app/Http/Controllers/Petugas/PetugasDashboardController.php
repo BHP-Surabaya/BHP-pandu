@@ -219,42 +219,19 @@ class PetugasDashboardController extends Controller
     /**
      * Map dokumen relation ke format pratinjau split viewer.
      *
-     * @return array<int, array<string, string>>
+     * @return list<array{
+     *     nama: string,
+     *     ukuran: string,
+     *     tipe: string,
+     *     url: string,
+     *     download_url: string,
+     *     has_file: bool,
+     *     is_image: bool,
+     *     is_pdf: bool
+     * }>
      */
     protected function mapDokumenList(Permohonan $permohonan): array
     {
-        $docLabels = [
-            'surat_kuasa' => 'Surat Kuasa Notaris.pdf',
-            'akta_kematian' => 'Kutipan Akta Kematian Pewasiat.pdf',
-            'surat_keterangan_wasiat' => 'Surat Keterangan Wasiat DPW.pdf',
-            'akta_penyimpanan_wasiat' => 'Akta Penyimpanan Wasiat Notaris.pdf',
-            'buku_nikah' => 'Buku Nikah / Akta Perkawinan.pdf',
-            'akta_lahir_ktp_kk' => 'Kartu Keluarga & KTP Ahli Waris.pdf',
-            'dokumen_lainnya' => 'Dokumen Tambahan.pdf',
-        ];
-
-        $list = [];
-
-        foreach ($permohonan->dokumens as $dok) {
-            $namaFile = $docLabels[$dok->jenis_dokumen] ?? (basename($dok->file_path) ?: 'Dokumen Persyaratan.pdf');
-            $list[] = [
-                'nama' => $namaFile,
-                'ukuran' => '1,5 MB',
-                'tipe' => strtoupper(pathinfo($dok->file_path, PATHINFO_EXTENSION) ?: 'PDF'),
-                'url' => route('secure.dokumen.show', $dok->id),
-                'download_url' => route('secure.dokumen.download', $dok->id),
-            ];
-        }
-
-        if (empty($list)) {
-            $list = [
-                ['nama' => 'Kutipan Akta Kematian Pewasiat.pdf', 'ukuran' => '1,8 MB', 'tipe' => 'PDF', 'url' => '#'],
-                ['nama' => 'Surat Keterangan Wasiat DPW.pdf', 'ukuran' => '2,1 MB', 'tipe' => 'PDF', 'url' => '#'],
-                ['nama' => 'Akta Penyimpanan Wasiat Notaris.pdf', 'ukuran' => '2,5 MB', 'tipe' => 'PDF', 'url' => '#'],
-                ['nama' => 'Kartu Keluarga & KTP Ahli Waris.pdf', 'ukuran' => '1,2 MB', 'tipe' => 'PDF', 'url' => '#'],
-            ];
-        }
-
-        return $list;
+        return VerifikasiChecklistService::mapDokumenList($permohonan);
     }
 }

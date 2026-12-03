@@ -17,9 +17,10 @@ class PetugasGatewayController extends Controller
      */
     public static function getSiapProsesCount(): int
     {
-        $antrean = session('gateway_antrean', null);
-        if ($antrean === null) {
-            return 3; // Default 3 dokumen siap
+        $antrean = session('gateway_antrean', []);
+
+        if (! is_array($antrean)) {
+            return 0;
         }
 
         return collect($antrean)->where('status_dokumen', 'siap')->count();
@@ -30,12 +31,9 @@ class PetugasGatewayController extends Controller
      */
     public static function getTerkirimCount(): int
     {
-        $riwayat = session('gateway_riwayat', null);
-        if ($riwayat === null) {
-            return 4; // Default 4 dokumen terkirim
-        }
+        $riwayat = session('gateway_riwayat', []);
 
-        return count($riwayat);
+        return is_array($riwayat) ? count($riwayat) : 0;
     }
 
     /**
@@ -247,175 +245,37 @@ class PetugasGatewayController extends Controller
     }
 
     /**
-     * Pulihkan data awal demonstrasi antrean dan riwayat Gateway Layanan.
+     * Kosongkan data antrean dan riwayat Gateway Layanan di sesi.
      */
     public function resetData(): RedirectResponse
     {
         session()->forget(['gateway_antrean', 'gateway_riwayat']);
 
         return redirect()->route('petugas.gateway.index')
-            ->with('success', 'Data antrean dan riwayat Gateway Layanan berhasil dipulihkan ke status awal.');
+            ->with('success', 'Data antrean dan riwayat Gateway Layanan berhasil dikosongkan.');
     }
 
     /**
-     * Dapatkan data antrean Barcode & e-TTD (dari session atau default).
+     * Dapatkan data antrean Barcode & e-TTD dari sesi.
      *
      * @return array<int, array<string, mixed>>
      */
     protected function getAntreanData(): array
     {
-        $sessionData = session('gateway_antrean', null);
-        if ($sessionData !== null) {
-            return $sessionData;
-        }
+        $sessionData = session('gateway_antrean', []);
 
-        return [
-            [
-                'id' => 1,
-                'nomor_layanan' => 'W15.AHU.BHP.04.01-1104',
-                'jenis_layanan' => 'Penerbitan SKHW',
-                'nama_dokumen' => 'Konsep_Disetujui_SKHW_1104.pdf',
-                'nama_pemohon' => 'Ir. Bambang Hermanto',
-                'email_pemohon' => 'bambang.hermanto@mail.id',
-                'penanggungjawab' => 'Iman, S.H.',
-                'tanggal_permohonan' => '07 Nov 2026',
-                'status_dokumen' => 'siap',
-                'status_label' => 'Dokumen Siap',
-                'status_detail' => 'Disetujui Kepala - Siap Barcode & e-TTD',
-                'bisa_diproses' => true,
-            ],
-            [
-                'id' => 2,
-                'nomor_layanan' => 'W15.AHU.BHP.04.02-0941',
-                'jenis_layanan' => 'Penetapan Pengawasan Perwalian',
-                'nama_dokumen' => 'Konsep_Disetujui_Perwalian_0941.pdf',
-                'nama_pemohon' => 'Siti Aminah Kusuma',
-                'email_pemohon' => 'siti.aminah@mail.id',
-                'penanggungjawab' => 'Iman, S.H.',
-                'tanggal_permohonan' => '24 Okt 2026',
-                'status_dokumen' => 'siap',
-                'status_label' => 'Dokumen Siap',
-                'status_detail' => 'Disetujui Kepala - Siap Barcode & e-TTD',
-                'bisa_diproses' => true,
-            ],
-            [
-                'id' => 3,
-                'nomor_layanan' => 'W15.AHU.BHP.04.06-0612',
-                'jenis_layanan' => 'Penatausahaan UPK (Konsinyasi)',
-                'nama_dokumen' => 'Konsep_Disetujui_UPK_0612.pdf',
-                'nama_pemohon' => 'Dr. Budi Santoso, Sp.B.',
-                'email_pemohon' => 'budi.santoso@mail.id',
-                'penanggungjawab' => 'Iman, S.H.',
-                'tanggal_permohonan' => '02 Nov 2026',
-                'status_dokumen' => 'siap',
-                'status_label' => 'Dokumen Siap',
-                'status_detail' => 'Disetujui Kepala - Siap Barcode & e-TTD',
-                'bisa_diproses' => true,
-            ],
-            [
-                'id' => 4,
-                'nomor_layanan' => 'W15.AHU.BHP.04.05-0319',
-                'jenis_layanan' => 'Verifikasi Tagihan Kepailitan',
-                'nama_dokumen' => 'Draft_BA_Verifikasi_Kepailitan_0319.pdf',
-                'nama_pemohon' => 'PT Samudra Jaya Abadi (Dalam Pailit)',
-                'email_pemohon' => 'legal@samudrajaya.co.id',
-                'penanggungjawab' => 'Iman, S.H.',
-                'tanggal_permohonan' => '04 Nov 2026',
-                'status_dokumen' => 'menunggu',
-                'status_label' => 'Menunggu Dokumen',
-                'status_detail' => 'Tahap Persetujuan Kepala',
-                'bisa_diproses' => false,
-            ],
-            [
-                'id' => 5,
-                'nomor_layanan' => 'W15.AHU.BHP.04.04-0188',
-                'jenis_layanan' => 'Pengurusan Harta Tidak Terurus',
-                'nama_dokumen' => 'Draft_Penetapan_Harta_0188.pdf',
-                'nama_pemohon' => 'Kantor Pertanahan Kota Kediri',
-                'email_pemohon' => 'kantah.kediri@atrbpn.go.id',
-                'penanggungjawab' => 'Iman, S.H.',
-                'tanggal_permohonan' => '05 Nov 2026',
-                'status_dokumen' => 'menunggu',
-                'status_label' => 'Menunggu Dokumen',
-                'status_detail' => 'Tahap Verifikasi Lanjutan',
-                'bisa_diproses' => false,
-            ],
-        ];
+        return is_array($sessionData) ? $sessionData : [];
     }
 
     /**
-     * Dapatkan data riwayat pengiriman dokumen (dari session atau default).
+     * Dapatkan data riwayat pengiriman dokumen dari sesi.
      *
      * @return array<int, array<string, mixed>>
      */
     protected function getRiwayatData(): array
     {
-        $sessionData = session('gateway_riwayat', null);
-        if ($sessionData !== null) {
-            return $sessionData;
-        }
+        $sessionData = session('gateway_riwayat', []);
 
-        return [
-            [
-                'id' => 101,
-                'nomor_layanan' => 'W15.AHU.BHP.04.01-0850',
-                'jenis_layanan' => 'Pendaftaran Wasiat Tercatat',
-                'nama_pemohon' => 'Raden Ahmad Fauzan',
-                'email_pemohon' => 'ahmad.fauzan@mail.id',
-                'penanggungjawab' => 'Iman, S.H.',
-                'nama_file_terkirim' => 'SK_Wasiat_W15.AHU.BHP.04.01-0850.pdf',
-                'ukuran_file' => '227.0 KB',
-                'keterangan_file' => 'Dokumen telah disematkan Barcode & e-TTD dan dikirimkan ke pemohon',
-                'tanggal_selesai' => '30 Okt 2026',
-                'waktu_kirim' => '30 Okt 2026, 21:22',
-                'bulan' => '10',
-                'tahun' => '2026',
-            ],
-            [
-                'id' => 102,
-                'nomor_layanan' => 'W15.AHU.BHP.04.03-2044',
-                'jenis_layanan' => 'Pembukaan Wasiat Tertutup/Rahasia',
-                'nama_pemohon' => 'Budi Santoso',
-                'email_pemohon' => 'budi.santoso@karya.co.id',
-                'penanggungjawab' => 'Iman, S.H.',
-                'nama_file_terkirim' => 'BA_Pembukaan_Wasiat_2044.pdf',
-                'ukuran_file' => '415.2 KB',
-                'keterangan_file' => 'Barcode & e-TTD telah disematkan sesuai persetujuan Kepala',
-                'tanggal_selesai' => '06 Nov 2026',
-                'waktu_kirim' => '06 Nov 2026, 16:15',
-                'bulan' => '11',
-                'tahun' => '2026',
-            ],
-            [
-                'id' => 103,
-                'nomor_layanan' => 'W15.AHU.BHP.04.08-0115',
-                'jenis_layanan' => 'Pemisah Harta Peninggalan',
-                'nama_pemohon' => 'Hendra Wijaya',
-                'email_pemohon' => 'hendra.wijaya@mitra-teknik.id',
-                'penanggungjawab' => 'Iman, S.H.',
-                'nama_file_terkirim' => 'Penetapan_Pemisahan_Harta_0115.pdf',
-                'ukuran_file' => '315.0 KB',
-                'keterangan_file' => 'Sertifikat resmi bertanda tangan elektronik berlaku hingga Nov 2029',
-                'tanggal_selesai' => '09 Nov 2026',
-                'waktu_kirim' => '09 Nov 2026, 23:40',
-                'bulan' => '11',
-                'tahun' => '2026',
-            ],
-            [
-                'id' => 104,
-                'nomor_layanan' => 'W15.AHU.BHP.04.04-0174',
-                'jenis_layanan' => 'Mewakili Harta Tidak Terurus',
-                'nama_pemohon' => 'Muhammad Rizky Pratama',
-                'email_pemohon' => 'rizky.pratama@mail.id',
-                'penanggungjawab' => 'Iman, S.H.',
-                'nama_file_terkirim' => 'Penetapan_Pengurusan_0174.pdf',
-                'ukuran_file' => '195.4 KB',
-                'keterangan_file' => 'Dokumen resmi tersertifikasi BSrE dan dikirim ke email pemohon',
-                'tanggal_selesai' => '11 Nov 2026',
-                'waktu_kirim' => '11 Nov 2026, 18:05',
-                'bulan' => '11',
-                'tahun' => '2026',
-            ],
-        ];
+        return is_array($sessionData) ? $sessionData : [];
     }
 }

@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Petugas;
 
+use App\Models\Dokumen;
 use App\Models\Permohonan;
 use App\Models\Pewasiat;
 use App\Models\User;
 use App\Services\VerifikasiChecklistService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PetugasDashboardTest extends TestCase
@@ -104,12 +107,14 @@ class PetugasDashboardTest extends TestCase
         $response->assertSee('MENU UTAMA');
         $response->assertSeeInOrder([
             'Verifikasi Persyaratan',
-            'History Verifikasi',
             'Proses Barcode',
+            'History Verifikasi',
             'History Barcode',
         ], false);
         $response->assertDontSee('Gateway End-Process');
         $response->assertDontSee('Pulihkan Data Awal');
+        $response->assertDontSee('bg-blue-400 text-blue-950', false);
+        $response->assertDontSee('bg-emerald-400 text-emerald-950', false);
     }
 
     public function test_petugas_history_page_renders_successfully(): void
@@ -153,6 +158,12 @@ class PetugasDashboardTest extends TestCase
         $response->assertSee('Keterangan Perbaikan (Poin 1.a)');
         $response->assertSee('Kirim Permintaan Perbaikan ke Pemohon');
         $response->assertSee('Lolos Semua (Iya) — Lanjutkan ke Kurator Muda');
+        $response->assertSee('<input type="hidden" name="status"', false);
+        $response->assertDontSee('Hasil Telaah Persyaratan');
+        $response->assertDontSee('Setujui Persyaratan Dokumen');
+        $response->assertDontSee('Minta Perbaikan / Revisi ke Pemohon');
+        $response->assertDontSee('Otomatis diarahkan ke perbaikan pemohon');
+        $response->assertDontSee('Catatan Tambahan Verifikator');
     }
 
     public function test_pemohon_cannot_view_verifikasi_detail_page(): void
@@ -295,5 +306,49 @@ class PetugasDashboardTest extends TestCase
         $mudaPage = $this->actingAs($muda)->get(route('muda.dashboard'));
         $mudaPage->assertOk();
         $mudaPage->assertSee($permohonan->nomor_permohonan);
+    }
+
+    public function test_petugas_verifikasi_detail_uses_real_uploaded_document_previews(): void
+    {
+        Storage::fake('local');
+
+        $petugas = $this->createPetugasUser();
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon);
+
+        $storedPath = UploadedFile::fake()->createWithContent('akta_kematian.pdf', "%PDF-1.4\n".str_repeat('A', 2039))
+            ->store("dokumens/{$permohonan->id}", 'local');
+
+        $dokAda = Dokumen::create([
+            'permohonan_id' => $permohonan->id,
+            'jenis_dokumen' => 'akta_kematian',
+            'file_path' => $storedPath,
+            'status' => 'diunggah',
+        ]);
+
+        $dokHilang = Dokumen::create([
+            'permohonan_id' => $permohonan->id,
+            'jenis_dokumen' => 'surat_kuasa',
+            'file_path' => "dokumens/{$permohonan->id}/hilang.pdf",
+            'status' => 'diunggah',
+        ]);
+
+        $response = $this->actingAs($petugas)->get(route('petugas.verifikasi.show', ['id' => $permohonan->id]));
+
+        $response->assertOk();
+        $response->assertSee('<iframe :src="currentDoc.url"', false);
+        $response->assertSee(route('secure.dokumen.show', $dokAda->id));
+        $response->assertSee(route('secure.dokumen.download', $dokAda->id));
+        $response->assertDontSee('Drs. H. Hendro, M.Si');
+        $response->assertDontSee('RSUD Dr. Soetomo Surabaya');
+        $response->assertDontSee('Integritas Berkas Valid');
+
+        $dokList = $response->viewData('layanan')['dokumen_list'];
+        $this->assertCount(2, $dokList);
+        $this->assertTrue($dokList[0]['has_file']);
+        $this->assertSame('2 KB', $dokList[0]['ukuran']);
+        $this->assertFalse($dokList[1]['has_file']);
+        $this->assertSame('Berkas tidak ditemukan', $dokList[1]['ukuran']);
+        $this->assertSame(route('secure.dokumen.show', $dokHilang->id), $dokList[1]['url']);
     }
 }
