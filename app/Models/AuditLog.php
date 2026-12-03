@@ -22,6 +22,8 @@ class AuditLog extends Model
         'ip_address',
         'user_agent',
         'details',
+        'alert_sent_at',
+        'alert_sent_by',
     ];
 
     /**
@@ -34,6 +36,7 @@ class AuditLog extends Model
         return [
             'details' => 'array',
             'created_at' => 'datetime',
+            'alert_sent_at' => 'datetime',
         ];
     }
 

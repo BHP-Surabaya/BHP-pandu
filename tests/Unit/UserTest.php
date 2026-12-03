@@ -49,6 +49,12 @@ class UserTest extends TestCase
         $this->assertFalse($bendahara_penerimaan = (new User(['role' => 'bendahara_penerimaan']))->isPemohon());
         $this->assertTrue((new User(['role' => 'bendahara_penerimaan']))->isBendahara());
 
+        $kasubbag = new User(['role' => 'kasubbag']);
+        $this->assertTrue($kasubbag->isKasubbag());
+        $this->assertFalse($kasubbag->isBhpStaff());
+        $this->assertFalse($kasubbag->requiresGoogle2fa());
+        $this->assertSame('Kepala Subbagian Umum', $kasubbag->status_akun_label);
+
         $kepalaBhp = new User(['role' => 'kepala_bhp', 'pekerjaan' => 'Kepala Balai Harta Peninggalan Surabaya']);
         $this->assertTrue($kepalaBhp->isKepalaBhp());
         $this->assertTrue($kepalaBhp->isBhpStaff());

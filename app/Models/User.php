@@ -94,6 +94,14 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Check if the user is the Head of General Affairs Subdivision.
+     */
+    public function isKasubbag(): bool
+    {
+        return $this->role === 'kasubbag';
+    }
+
+    /**
      * Check if the user is a Kepala BHP.
      */
     public function isKepalaBhp(): bool
@@ -205,6 +213,10 @@ class User extends Authenticatable implements MustVerifyEmail
             return 'Kepala Seksi';
         }
 
+        if ($this->isKasubbag()) {
+            return 'Kepala Subbagian Umum';
+        }
+
         if ($this->isBendahara()) {
             return 'Bendahara Penerimaan';
         }
@@ -268,11 +280,11 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /**
      * Determine whether the user must verify login with Google Authenticator.
-     * Internal BHP staff accounts do not require Google Authenticator.
+     * Internal staff and the Kasubbag monitoring account do not require Google Authenticator.
      */
     public function requiresGoogle2fa(): bool
     {
-        return ! $this->isBhpStaff();
+        return ! ($this->isBhpStaff() || $this->isKasubbag());
     }
 
     /**

@@ -3,10 +3,12 @@
 use App\Http\Controllers\Admin\UserVerificationController;
 use App\Http\Controllers\Bendahara\BendaharaPnbpController;
 use App\Http\Controllers\Kasi\KasiDashboardController;
+use App\Http\Controllers\Kasubbag\KasubbagMonitoringController;
 use App\Http\Controllers\Kepala\KepalaDashboardController;
 use App\Http\Controllers\LayananController;
 use App\Http\Controllers\Madya\MadyaDashboardController;
 use App\Http\Controllers\Muda\MudaDashboardController;
+use App\Http\Controllers\NotificationInboxController;
 use App\Http\Controllers\PermohonanWasiatController;
 use App\Http\Controllers\Petugas\PetugasDashboardController;
 use App\Http\Controllers\Petugas\PetugasGatewayController;
@@ -30,6 +32,10 @@ Route::get('/dashboard', function () {
 
     if (auth()->user()->isKasi()) {
         return redirect()->route('kasi.dashboard');
+    }
+
+    if (auth()->user()->isKasubbag()) {
+        return redirect()->route('kasubbag.monitoring.index');
     }
 
     if (auth()->user()->isBendahara()) {
@@ -133,6 +139,11 @@ Route::middleware(['auth', 'role:kasi,kepala_seksi'])->prefix('kasi')->name('kas
     Route::post('/tindak-lanjut/{id}', [KasiDashboardController::class, 'tindakLanjut'])->name('tindak-lanjut');
 });
 
+Route::middleware(['auth', 'role:kasubbag'])->prefix('kasubbag')->name('kasubbag.')->group(function () {
+    Route::get('/monitoring', [KasubbagMonitoringController::class, 'index'])->name('monitoring.index');
+    Route::post('/monitoring/{auditLog}/peringatan', [KasubbagMonitoringController::class, 'sendAlert'])->name('monitoring.alert');
+});
+
 Route::middleware(['auth', 'role:kepala_bhp,kepala_balai'])->prefix('kepala')->name('kepala.')->group(function () {
     Route::get('/dashboard', [KepalaDashboardController::class, 'index'])->name('dashboard');
     Route::get('/tindak-lanjut', [KepalaDashboardController::class, 'tindakLanjut'])->name('tindak-lanjut');
@@ -147,6 +158,11 @@ Route::middleware(['auth', 'role:bendahara,bendahara_penerimaan'])->prefix('bend
     Route::post('/verifikasi-pnbp/{id}/reminder', [BendaharaPnbpController::class, 'sendReminder'])->name('verifikasi.reminder');
     Route::get('/riwayat-pnbp', [BendaharaPnbpController::class, 'history'])->name('history.index');
     Route::get('/riwayat-pnbp/export', [BendaharaPnbpController::class, 'export'])->name('history.export');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('/notifikasi', [NotificationInboxController::class, 'index'])->name('notifications.index');
+    Route::post('/notifikasi/{notification}/dibaca', [NotificationInboxController::class, 'markAsRead'])->name('notifications.read');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

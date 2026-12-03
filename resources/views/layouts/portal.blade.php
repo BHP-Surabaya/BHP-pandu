@@ -86,6 +86,14 @@
                                 </svg>
                                 <span>Panduan Master Admin</span>
                             </a>
+                        @elseif (Auth::user()?->isKasubbag())
+                            <a href="{{ route('kasubbag.monitoring.index') }}"
+                               class="flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition {{ request()->routeIs('kasubbag.*') ? 'bg-[#1d68d8] text-white shadow-md' : 'text-white/80 hover:bg-white/10 hover:text-white' }}">
+                                <svg class="h-5 w-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 14l4-4 4 4 6-7" />
+                                </svg>
+                                <span>Monitoring Semua Layanan</span>
+                            </a>
                         @elseif (Auth::user()?->isKepalaBhp())
                             @php
                                 $atensiCount = \App\Http\Controllers\Kepala\KepalaDashboardController::getAtensiCount();
@@ -351,6 +359,19 @@
                             </a>
                         @endif
 
+                        <!-- Kotak Notifikasi untuk semua akun -->
+                        <a href="{{ route('notifications.index') }}"
+                           class="flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition {{ request()->routeIs('notifications.*') ? 'bg-[#1d68d8] text-white font-semibold shadow-md' : 'text-white/80 hover:bg-white/10 hover:text-white' }}">
+                            <svg class="h-5 w-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M14.25 18.75a2.25 2.25 0 01-4.5 0m9-3.75H5.25c1.25-1.2 2.25-2.55 2.25-6a4.5 4.5 0 119 0c0 3.45 1 4.8 2.25 6z" />
+                            </svg>
+                            <span>Notifikasi</span>
+                            @php($unreadNotificationsCount = Auth::user()?->unreadNotifications()->count() ?? 0)
+                            @if ($unreadNotificationsCount > 0)
+                                <span class="ms-auto inline-flex items-center justify-center rounded-full bg-rose-400 px-2 py-0.5 text-xs font-bold text-rose-950">{{ $unreadNotificationsCount }}</span>
+                            @endif
+                        </a>
+
                         <!-- Profil Akun -->
                         <a href="{{ route('profile.edit') }}" 
                            class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition {{ request()->routeIs('profile.*') ? 'bg-[#1d68d8] text-white font-semibold shadow-md' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
@@ -396,6 +417,8 @@
                                     Kepala BHP Surabaya
                                 @elseif (Auth::user()->isKasi())
                                     Kepala Seksi
+                                @elseif (Auth::user()->isKasubbag())
+                                    Kepala Subbagian Umum
                                 @elseif (Auth::user()->isBendahara())
                                     Bendahara Penerimaan
                                 @elseif (Auth::user()->isKuratorMadya())
