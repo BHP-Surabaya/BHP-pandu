@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\Permohonan;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class VerifikasiChecklistService
@@ -313,5 +315,103 @@ class VerifikasiChecklistService
             'checklist' => $checklist,
             'perbaikan' => $perbaikanDetails,
         ];
+    }
+
+    /**
+     * Peta daftar dokumen persyaratan permohonan untuk panel daftar dan pratinjau verifikasi.
+     *
+     * @param  array<string, string>  $extraLabels
+     * @return list<array{
+     *     nama: string,
+     *     ukuran: string,
+     *     tipe: string,
+     *     url: string,
+     *     download_url: string,
+     *     has_file: bool,
+     *     is_image: bool,
+     *     is_pdf: bool
+     * }>
+     */
+    public static function mapDokumenList(Permohonan $permohonan, array $extraLabels = []): array
+    {
+        $docLabels = array_merge([
+            'surat_kuasa' => 'Surat Kuasa Notaris.pdf',
+            'akta_kematian' => 'Kutipan Akta Kematian Pewasiat.pdf',
+            'surat_keterangan_wasiat' => 'Surat Keterangan Wasiat DPW.pdf',
+            'akta_penyimpanan_wasiat' => 'Akta Penyimpanan Wasiat Notaris.pdf',
+            'buku_nikah' => 'Buku Nikah / Akta Perkawinan.pdf',
+            'akta_lahir_ktp_kk' => 'Kartu Keluarga & KTP Ahli Waris.pdf',
+            'dokumen_lainnya' => 'Dokumen Tambahan.pdf',
+        ], $extraLabels);
+
+        $list = [];
+
+        foreach ($permohonan->dokumens as $dok) {
+            $filePath = (string) ($dok->file_path ?? '');
+            $ext = strtoupper(pathinfo($filePath, PATHINFO_EXTENSION) ?: 'PDF');
+            $namaFile = $docLabels[$dok->jenis_dokumen] ?? (basename($filePath) ?: 'Dokumen Persyaratan.pdf');
+
+            $disk = null;
+            if ($filePath !== '' && Storage::disk('local')->exists($filePath)) {
+                $disk = 'local';
+            } elseif ($filePath !== '' && Storage::disk('public')->exists($filePath)) {
+                $disk = 'public';
+            }
+
+            $ukuran = $disk !== null
+                ? self::formatBytes((int) Storage::disk($disk)->size($filePath))
+                : 'Berkas tidak ditemukan';
+
+            $list[] = [
+                'nama' => $namaFile,
+                'ukuran' => $ukuran,
+                'tipe' => $ext,
+                'url' => route('secure.dokumen.show', $dok->id),
+                'download_url' => route('secure.dokumen.download', $dok->id),
+                'has_file' => $disk !== null,
+                'is_image' => in_array($ext, ['JPG', 'JPEG', 'PNG', 'WEBP', 'GIF'], true),
+                'is_pdf' => $ext === 'PDF',
+            ];
+        }
+
+        if ($list === []) {
+            $fallbacks = [
+                ['nama' => 'Kutipan Akta Kematian Pewasiat.pdf', 'ukuran' => '1,8 MB'],
+                ['nama' => 'Surat Keterangan Wasiat DPW.pdf', 'ukuran' => '2,1 MB'],
+                ['nama' => 'Akta Penyimpanan Wasiat Notaris.pdf', 'ukuran' => '2,5 MB'],
+                ['nama' => 'Kartu Keluarga & KTP Ahli Waris.pdf', 'ukuran' => '1,2 MB'],
+            ];
+
+            foreach ($fallbacks as $item) {
+                $list[] = [
+                    'nama' => $item['nama'],
+                    'ukuran' => $item['ukuran'],
+                    'tipe' => 'PDF',
+                    'url' => '#',
+                    'download_url' => '#',
+                    'has_file' => false,
+                    'is_image' => false,
+                    'is_pdf' => true,
+                ];
+            }
+        }
+
+        return $list;
+    }
+
+    /**
+     * Format ukuran byte menjadi teks yang mudah dibaca.
+     */
+    protected static function formatBytes(int $bytes): string
+    {
+        if ($bytes < 1024) {
+            return $bytes.' B';
+        }
+
+        if ($bytes < 1048576) {
+            return number_format($bytes / 1024, 0, ',', '.').' KB';
+        }
+
+        return number_format($bytes / 1048576, 1, ',', '.').' MB';
     }
 }

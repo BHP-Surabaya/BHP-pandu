@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Muda;
 
+use App\Models\Dokumen;
 use App\Models\Permohonan;
 use App\Models\Pewasiat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MudaDashboardTest extends TestCase
@@ -148,6 +151,11 @@ class MudaDashboardTest extends TestCase
         ], false);
         $response->assertSee('Kirim Permintaan Perbaikan ke Pemohon');
         $response->assertSee('Lolos Semua (Iya) — Lanjutkan ke Penjadwalan / Madya');
+        $response->assertSee('<input type="hidden" name="status"', false);
+        $response->assertDontSee('Hasil Telaah Persyaratan');
+        $response->assertDontSee('Setujui Persyaratan Dokumen');
+        $response->assertDontSee('Minta Perbaikan / Revisi ke Pemohon');
+        $response->assertDontSee('Catatan Tambahan Verifikator');
     }
 
     public function test_pemohon_cannot_view_muda_verifikasi_detail_page(): void
@@ -225,5 +233,32 @@ class MudaDashboardTest extends TestCase
         $this->assertSame('revisi', $permohonan->status);
         $this->assertStringContainsString('Poin 3.b', (string) $permohonan->catatan_revisi);
         $this->assertStringContainsString('Surat Keterangan DPW Ditjen AHU perlu diunggah ulang versi terbaru.', (string) $permohonan->catatan_revisi);
+    }
+
+    public function test_muda_verifikasi_detail_renders_real_uploaded_document_preview(): void
+    {
+        Storage::fake('local');
+
+        $muda = $this->createKuratorMudaUser();
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon);
+
+        $storedPath = UploadedFile::fake()->create('dpw.pdf', 80, 'application/pdf')
+            ->store("dokumens/{$permohonan->id}", 'local');
+
+        $dokumen = Dokumen::create([
+            'permohonan_id' => $permohonan->id,
+            'jenis_dokumen' => 'surat_keterangan_wasiat',
+            'file_path' => $storedPath,
+            'status' => 'diunggah',
+        ]);
+
+        $response = $this->actingAs($muda)->get(route('muda.verifikasi.show', ['id' => $permohonan->id]));
+
+        $response->assertOk();
+        $response->assertSee('<iframe :src="currentDoc.url"', false);
+        $response->assertSee(route('secure.dokumen.show', $dokumen->id));
+        $response->assertDontSee('Drs. H. Hendro, M.Si');
+        $response->assertDontSee('Integritas Berkas Valid');
     }
 }

@@ -165,11 +165,12 @@
 
         <!-- ================= ACTION & KEPUTUSAN VERIFIKASI ================= -->
         <div class="p-6 sm:p-8 bg-slate-50/60 border-t border-gray-200/80">
-            <div class="max-w-3xl mx-auto space-y-6">
+            <div class="max-w-3xl mx-auto">
+                <input type="hidden" name="status" :value="hasTidak ? 'revisi' : 'disetujui'">
 
                 <!-- Ringkasan Status Pemeriksaan -->
                 <template x-if="hasTidak">
-                    <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-2">
+                    <div class="mb-5 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-2">
                         <div class="flex items-center gap-2 font-bold text-amber-900">
                             <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
@@ -189,7 +190,7 @@
                 </template>
 
                 <template x-if="allIya">
-                    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2.5 font-semibold">
+                    <div class="mb-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2.5 font-semibold">
                         <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
@@ -197,65 +198,9 @@
                     </div>
                 </template>
 
-                <!-- Pilihan Keputusan -->
-                <div>
-                    <div class="flex items-center justify-between mb-3">
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">
-                            Hasil Telaah Persyaratan
-                        </label>
-                        <span class="text-[11px] font-medium text-gray-400"
-                              x-text="hasTidak ? 'Otomatis diarahkan ke perbaikan pemohon' : (allIya ? 'Seluruh poin lolos (Iya)' : 'Tentukan hasil setelah memeriksa semua poin')"></span>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <label class="flex items-start gap-3.5 p-4 rounded-2xl border transition text-xs font-semibold shadow-2xs"
-                               :class="[
-                                   hasTidak ? 'opacity-50 cursor-not-allowed bg-gray-50 border-gray-200 text-gray-400' : 'cursor-pointer',
-                                   !hasTidak && statusKeputusan === 'disetujui' ? 'border-[#1d68d8] bg-blue-50/70 text-[#1d68d8] ring-2 ring-[#1d68d8]/20' : (!hasTidak ? 'border-gray-200 bg-white text-gray-700 hover:border-gray-300' : '')
-                               ]">
-                            <input type="radio"
-                                   name="status"
-                                   value="disetujui"
-                                   x-model="statusKeputusan"
-                                   :disabled="hasTidak"
-                                   class="mt-0.5 text-[#1d68d8] focus:ring-[#1d68d8]">
-                            <div>
-                                <div class="font-bold text-gray-900">Setujui Persyaratan Dokumen</div>
-                                <div class="text-[11px] text-gray-500 font-normal mt-0.5 leading-relaxed">
-                                    Seluruh 13 poin berstatus Iya. Teruskan berkas ke tahap selanjutnya.
-                                </div>
-                            </div>
-                        </label>
-
-                        <label class="flex items-start gap-3.5 p-4 rounded-2xl border cursor-pointer transition text-xs font-semibold shadow-2xs"
-                               :class="statusKeputusan === 'revisi' ? 'border-amber-500 bg-amber-50/70 text-amber-900 ring-2 ring-amber-500/20' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'">
-                            <input type="radio"
-                                   name="status"
-                                   value="revisi"
-                                   x-model="statusKeputusan"
-                                   class="mt-0.5 text-amber-500 focus:ring-amber-500">
-                            <div>
-                                <div class="font-bold text-gray-900">Minta Perbaikan / Revisi ke Pemohon</div>
-                                <div class="text-[11px] text-gray-500 font-normal mt-0.5 leading-relaxed">
-                                    Kirim keterangan perbaikan ke pemohon agar dokumen atau data yang tidak sesuai segera dilengkapi.
-                                </div>
-                            </div>
-                        </label>
-                    </div>
-                </div>
-
-                <!-- Catatan Verifikator -->
-                <div>
-                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                        Catatan Tambahan Verifikator <span class="font-normal text-gray-400 normal-case">(opsional)</span>
-                    </label>
-                    <textarea name="catatan" rows="3"
-                              placeholder="Tuliskan catatan tambahan apabila diperlukan (keterangan perbaikan per poin otomatis ikut dikirim ke pemohon)..."
-                              class="w-full text-xs rounded-2xl border-gray-200 focus:border-[#1d68d8] focus:ring-[#1d68d8]/20 p-4 bg-white shadow-2xs leading-relaxed">{{ old('catatan') }}</textarea>
-                </div>
-
                 <!-- Tombol Aksi (Tengah / Centered) -->
-                <div class="pt-4 border-t border-gray-200/70 space-y-2.5">
+                <div class="space-y-2.5"
+                     :class="(hasTidak || allIya) ? 'pt-5 border-t border-gray-200/70' : ''">
                     <div class="flex flex-col sm:flex-row items-center justify-center gap-3.5">
                         <a href="{{ $backRoute }}"
                            class="w-full sm:w-auto px-6 py-2.5 rounded-xl border border-gray-300 bg-white hover:bg-gray-100 text-xs font-semibold text-gray-700 transition text-center cursor-pointer shadow-2xs active:scale-95">
@@ -263,31 +208,31 @@
                         </a>
 
                         <button type="submit"
-                                :disabled="statusKeputusan === 'disetujui' && !allIya"
-                                :class="statusKeputusan === 'revisi' || hasTidak
+                                :disabled="!hasTidak && !allIya"
+                                :class="hasTidak
                                     ? 'bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white shadow-md shadow-amber-600/20 cursor-pointer active:scale-95'
                                     : (allIya
                                         ? 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-md shadow-emerald-600/20 cursor-pointer active:scale-95'
                                         : 'bg-[#0c2a55] text-white opacity-55 cursor-not-allowed shadow-2xs')"
                                 class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-2.5 rounded-xl text-xs font-bold transition">
-                            <template x-if="statusKeputusan === 'revisi' || hasTidak">
+                            <template x-if="hasTidak">
                                 <svg class="w-4 h-4 text-amber-100" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
                                 </svg>
                             </template>
-                            <template x-if="!(statusKeputusan === 'revisi' || hasTidak)">
+                            <template x-if="!hasTidak">
                                 <svg class="w-4 h-4" :class="allIya ? 'text-emerald-100' : 'text-emerald-400'" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
                                 </svg>
                             </template>
                             <span data-next-label="{{ $nextStageButtonLabel }}"
-                                  x-text="(statusKeputusan === 'revisi' || hasTidak)
+                                  x-text="hasTidak
                                       ? 'Kirim Permintaan Perbaikan ke Pemohon'
                                       : (allIya ? $el.dataset.nextLabel : 'Lengkapi 13 Poin (Iya) untuk Lanjut')"></span>
                         </button>
                     </div>
 
-                    <p x-show="!hasTidak && !allIya && statusKeputusan === 'disetujui'"
+                    <p x-show="!hasTidak && !allIya"
                        class="text-[11px] text-center text-gray-500">
                         Centang <strong>Iya</strong> pada seluruh 13 poin di atas untuk melanjutkan, atau pilih <strong>Tidak</strong> pada poin yang perlu diperbaiki pemohon.
                     </p>
