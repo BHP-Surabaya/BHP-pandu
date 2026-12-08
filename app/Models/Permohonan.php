@@ -31,6 +31,7 @@ class Permohonan extends Model
         'tanggal_berita_acara',
         'file_berita_acara',
         'data_berita_acara',
+        'data_penjadwalan',
         'dokumen_terkunci',
         'dokumen_dikunci_at',
     ];
@@ -48,6 +49,7 @@ class Permohonan extends Model
             'jadwal_pembukaan' => 'datetime',
             'tanggal_berita_acara' => 'date',
             'data_berita_acara' => 'array',
+            'data_penjadwalan' => 'array',
             'dokumen_terkunci' => 'boolean',
             'dokumen_dikunci_at' => 'datetime',
         ];
@@ -109,6 +111,22 @@ class Permohonan extends Model
             'wasiat_terbuka' => 'Pendaftaran Wasiat Terbuka',
             default => 'Pembukaan Wasiat Tertutup',
         };
+    }
+
+    /**
+     * Get formatted official register number for opening of closed will.
+     */
+    public function getNomorRegisterPembukaanAttribute(): string
+    {
+        $created = $this->created_at ?? now();
+        $romans = [
+            1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI',
+            7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII',
+        ];
+        $bulanRomawi = $romans[(int) $created->format('n')] ?? 'XII';
+        $urut = str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
+
+        return "Pembukaan Wasiat-{$urut}/{$bulanRomawi}/{$created->format('Y')}";
     }
 
     /**

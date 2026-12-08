@@ -11,6 +11,7 @@
          x-data="{
              splitViewOpen: false,
              docFullscreenOpen: false,
+             modalKartuOpen: false,
              docs: @js($docList, JSON_UNESCAPED_SLASHES),
              activeDocIndex: 0,
              zoomLevel: 100,
@@ -93,7 +94,20 @@
                 </span>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-white border border-gray-200 text-gray-700 shadow-2xs">
+                    <span class="w-2 h-2 rounded-full {{ ($layanan['sla_level'] ?? '') === 'danger' ? 'bg-red-500' : (($layanan['sla_level'] ?? '') === 'warning' ? 'bg-amber-500' : 'bg-emerald-500') }}"></span>
+                    <span>Status SLA: {{ $layanan['sla_hari_tersisa'] ?? 14 }} hari tersisa (Hari ke-{{ $layanan['sla_hari_ke'] ?? 1 }} dari {{ $layanan['sla_total_hari'] ?? 14 }})</span>
+                </div>
+
+                <button type="button"
+                        x-show="hasTidak"
+                        x-cloak
+                        @click="modalKartuOpen = true"
+                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">
+                    <span>Kartu Ringkasan Digital</span>
+                </button>
+
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
                     <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                     Menunggu Verifikasi Persyaratan
@@ -193,14 +207,62 @@
                                     </div>
                                 </div>
                             </div>
-                        </div>
 
-                        @if (!empty($layanan['nama_pewasiat']))
-                            <div class="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between text-xs shrink-0">
-                                <span class="text-gray-400 font-medium">Nama Pewaris / Pewasiat:</span>
-                                <span class="font-extrabold text-[#1e1b4b]">{{ $layanan['nama_pewasiat'] }}</span>
+                            <!-- 2. Data Wasiat & Notaris -->
+                            <div class="mt-3 pt-2.5 border-t border-gray-100 space-y-2">
+                                <div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                                    2. Data Wasiat &amp; Notaris
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                    <div class="p-2 rounded-xl bg-gray-50/60 border border-gray-100/80">
+                                        <div class="text-[10px] font-bold text-gray-400 uppercase">Nama Pewasiat</div>
+                                        <div class="font-bold text-[#1e1b4b] mt-0.5">{{ $layanan['nama_pewasiat'] ?? '-' }}</div>
+                                    </div>
+                                    <div class="p-2 rounded-xl bg-gray-50/60 border border-gray-100/80">
+                                        <div class="text-[10px] font-bold text-gray-400 uppercase">Nomor &amp; Tgl Akta</div>
+                                        <div class="font-semibold text-gray-800 mt-0.5">{{ $layanan['nomor_akta_penyimpanan'] ?? '-' }} ({{ $layanan['tanggal_akta_penyimpanan'] ?? '-' }})</div>
+                                    </div>
+                                    <div class="p-2 rounded-xl bg-gray-50/60 border border-gray-100/80">
+                                        <div class="text-[10px] font-bold text-gray-400 uppercase">Notaris Pembuat</div>
+                                        <div class="font-semibold text-gray-800 mt-0.5">{{ $layanan['nama_notaris'] ?? '-' }} ({{ $layanan['kedudukan_notaris'] ?? '-' }})</div>
+                                    </div>
+                                    <div class="p-2 rounded-xl bg-gray-50/60 border border-gray-100/80">
+                                        <div class="text-[10px] font-bold text-gray-400 uppercase">Reg. Penyimpanan DPW</div>
+                                        <div class="font-mono text-[11px] text-gray-800 mt-0.5">{{ $layanan['nomor_surat_dpw'] ?? '-' }}</div>
+                                    </div>
+                                </div>
                             </div>
-                        @endif
+
+                            <!-- 3. Data Ahli Waris Terinput -->
+                            @if (!empty($layanan['ahli_waris_list']))
+                                <div class="mt-3 pt-2.5 border-t border-gray-100 space-y-2">
+                                    <div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                                        3. Data Ahli Waris Terinput ({{ count($layanan['ahli_waris_list']) }})
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        @foreach ($layanan['ahli_waris_list'] as $ahli)
+                                            <div class="p-2 rounded-xl bg-gray-50/60 border border-gray-100/80 text-xs flex items-center justify-between gap-2">
+                                                <div class="min-w-0">
+                                                    <div class="font-bold text-gray-900 truncate">{{ $ahli['nama'] }}</div>
+                                                    <div class="text-[10px] text-gray-500">{{ $ahli['hubungan'] }}</div>
+                                                </div>
+                                                <span class="px-2 py-0.5 rounded-md bg-white border border-gray-200 font-mono text-[10px] text-gray-600 shrink-0">
+                                                    NIK {{ $ahli['nik'] }}
+                                                </span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            <!-- Catatan Fungsional Pertama -->
+                            <div class="mt-3 p-2.5 rounded-xl bg-blue-50/80 border border-blue-200/80 text-xs space-y-0.5">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-[#1d68d8]">
+                                    Catatan Fungsional Pertama ({{ $layanan['petugas_pertama'] ?? 'Kurator Pertama' }})
+                                </div>
+                                <p class="text-gray-700 leading-relaxed">{{ $layanan['catatan'] ?? 'Verifikasi persyaratan pertama telah disetujui.' }}</p>
+                            </div>
+                        </div>
                     </div>
 
                     <x-verifikasi-dokumen-panel :doc-list="$docList" />
@@ -214,6 +276,71 @@
                     next-stage-button-label="Lolos Semua (Iya) — Lanjutkan ke Penjadwalan / Madya"
                 />
 
+        </div>
+
+        <!-- ================= MODAL: KARTU RINGKASAN DIGITAL (PRATINJAU NOTIFIKASI PEMOHON) ================= -->
+        <div x-show="modalKartuOpen"
+             x-cloak
+             style="display: none;"
+             class="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <div @click.away="modalKartuOpen = false"
+                 class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-gray-100">
+                <div class="flex items-start justify-between pb-3 border-b border-gray-100">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-[#0c2a55]">Kartu Ringkasan Digital</h2>
+                        <p class="text-xs text-gray-500 mt-0.5">Notifikasi Email Resmi · {{ $layanan['nomor_layanan'] }} · {{ $layanan['nama_pemohon'] }}</p>
+                    </div>
+                    <button type="button" @click="modalKartuOpen = false" class="text-gray-400 hover:text-gray-600 text-lg font-bold p-1 cursor-pointer">×</button>
+                </div>
+
+                <div class="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">SUBJEK EMAIL</span>
+                    <span class="font-bold text-gray-900">[PanduBHP] Perbaikan Diperlukan – Permohonan {{ $layanan['nomor_layanan'] }}</span>
+                </div>
+
+                <div class="rounded-2xl border border-gray-200 overflow-hidden shadow-xs text-xs">
+                    <div class="bg-[#0c2a55] text-white p-4 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="font-extrabold text-sm">PanduBHP — Balai Harta Peninggalan Surabaya</div>
+                            <div class="text-[11px] text-blue-200">Bukti Pemberitahuan Hasil Verifikasi Lanjutan</div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-300/40 text-rose-100 text-[10px] font-bold uppercase tracking-wider">
+                            PERLU PERBAIKAN
+                        </span>
+                    </div>
+                    <div class="p-5 space-y-4 bg-white text-gray-700">
+                        <p>Halo <strong>{{ $layanan['nama_pemohon'] }}</strong>, hasil verifikasi lanjutan oleh <strong>Kurator Muda</strong> menemukan poin yang perlu diperbaiki sebelum penjadwalan pembukaan wasiat dapat dilanjutkan.</p>
+                        <div class="grid grid-cols-2 gap-2 p-3 rounded-xl bg-gray-50 border border-gray-100">
+                            <div><span class="text-gray-400 block text-[10px] uppercase font-bold">Nomor Layanan</span><strong class="font-mono">{{ $layanan['nomor_layanan'] }}</strong></div>
+                            <div><span class="text-gray-400 block text-[10px] uppercase font-bold">Jenis Layanan</span><strong>{{ $layanan['jenis_layanan'] }}</strong></div>
+                            <div><span class="text-gray-400 block text-[10px] uppercase font-bold">Tanggal Masuk</span><strong>{{ $layanan['tanggal_masuk'] }}</strong></div>
+                            <div><span class="text-gray-400 block text-[10px] uppercase font-bold">Batas Akhir SLA</span><strong>{{ $layanan['batas_sla'] }}</strong></div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-rose-800">PETUNJUK PERBAIKAN YANG DIPERLUKAN</div>
+                            <ul class="list-disc list-inside space-y-1 text-rose-900">
+                                <template x-for="entry in tidakEntries" :key="entry.key">
+                                    <li><strong x-text="'Poin ' + entry.code + ': '"></strong><span x-text="entry.note || '(keterangan perbaikan belum diisi)'"></span></li>
+                                </template>
+                            </ul>
+                        </div>
+                        <div class="pt-1">
+                            <span class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0c2a55] text-white font-bold text-xs">
+                                Lihat Progres &amp; Perbaiki di Aplikasi PanduBHP →
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                    <button type="button" @click="modalKartuOpen = false" class="px-4 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 cursor-pointer">
+                        Tutup
+                    </button>
+                    <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-[#0c2a55] hover:bg-[#103873] text-white text-xs font-bold cursor-pointer">
+                        Print Kartu Pemberitahuan
+                    </button>
+                </div>
+            </div>
         </div>
 
     </div>
