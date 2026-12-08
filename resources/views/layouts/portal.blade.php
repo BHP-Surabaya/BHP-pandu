@@ -13,6 +13,7 @@
 
     <!-- Scripts & Styles -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('styles')
 </head>
 <body class="font-sans antialiased bg-[#f8fafc] text-gray-800" x-data="{ sidebarOpen: false }">
     <div class="min-h-screen flex">
@@ -30,7 +31,7 @@
 
         <!-- Sidebar Navigation -->
         <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'" 
-               class="fixed inset-y-0 left-0 z-50 w-64 bg-[#0b2e66] text-white flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:self-start overflow-y-auto shadow-xl relative overflow-hidden">
+               class="no-print fixed inset-y-0 left-0 z-50 w-64 bg-[#0b2e66] text-white flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:self-start overflow-y-auto shadow-xl relative overflow-hidden">
             <div class="relative z-10 flex-1 flex flex-col justify-between">
                 <div>
                     <!-- Brand Header -->
@@ -229,7 +230,7 @@
 
                             <!-- Verifikasi Lanjutan -->
                             <a href="{{ route('muda.dashboard') }}" 
-                               class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition {{ request()->routeIs('muda.dashboard', 'muda.verifikasi.*') ? 'bg-[#1d68d8] text-white shadow-md' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
+                               class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition {{ request()->routeIs('muda.dashboard', 'muda.verifikasi.*', 'muda.jadwal.*', 'muda.daftar-hadir.*') ? 'bg-[#1d68d8] text-white shadow-md' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
                                 <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                                 </svg>
@@ -397,8 +398,18 @@
             <div class="relative z-10 p-4 space-y-3">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3 min-w-0">
+                        @php
+                            $sidebarDisplayName = Auth::user()->name ?? 'Pengguna';
+                            if (Auth::user()?->isKuratorMadya()) {
+                                $sidebarDisplayName = 'JFKK MADYA';
+                            } elseif (Auth::user()?->isKuratorMuda()) {
+                                $sidebarDisplayName = 'JFKK MUDA';
+                            } elseif (Auth::user()?->isPetugas() || Auth::user()?->isKuratorPertama()) {
+                                $sidebarDisplayName = 'JFKK PERTAMA';
+                            }
+                        @endphp
                         @if (Auth::user()?->foto_profil_url)
-                            <img src="{{ Auth::user()->foto_profil_url }}" alt="{{ Auth::user()->name }}" class="w-9 h-9 rounded-full object-cover border border-white/30 shrink-0 shadow-xs" />
+                            <img src="{{ Auth::user()->foto_profil_url }}" alt="{{ $sidebarDisplayName }}" class="w-9 h-9 rounded-full object-cover border border-white/30 shrink-0 shadow-xs" />
                         @else
                             <div class="w-9 h-9 rounded-full bg-white/15 border border-white/25 flex items-center justify-center text-white shrink-0">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -408,7 +419,7 @@
                         @endif
                         <div class="min-w-0">
                             <p class="text-xs font-bold text-white truncate">
-                                {{ Auth::user()->name ?? 'Pengguna' }}
+                                {{ $sidebarDisplayName }}
                             </p>
                             <p class="text-[10px] text-blue-200/80 font-medium truncate">
                                 @if (Auth::user()->isMasterAdmin())
@@ -425,8 +436,8 @@
                                     {{ Auth::user()->pekerjaan ?: 'Kurator Keperdataan Madya' }}
                                 @elseif (Auth::user()->isKuratorMuda())
                                     {{ Auth::user()->pekerjaan ?: 'Kurator Keperdataan Muda' }}
-                                @elseif (Auth::user()->isPetugas())
-                                    {{ Auth::user()->pekerjaan ?: 'Petugas BHP' }}
+                                @elseif (Auth::user()->isPetugas() || Auth::user()->isKuratorPertama())
+                                    {{ Auth::user()->pekerjaan ?: 'Kurator Keperdataan Pertama' }}
                                 @elseif (Auth::user()->status_akun === 'notaris')
                                     {{ Auth::user()->pekerjaan && strcasecmp(Auth::user()->pekerjaan, 'perorangan') !== 0 ? Auth::user()->pekerjaan : 'Akun Notaris' }}
                                 @elseif (Auth::user()->status_akun === 'pengacara')
@@ -455,7 +466,7 @@
         <!-- Main Wrapper -->
         <div class="flex-1 flex flex-col min-w-0">
             <!-- Mobile Navigation Bar (Hidden on desktop) -->
-            <div class="lg:hidden sticky top-0 z-30 bg-white border-b border-gray-200 h-14 flex items-center justify-between px-4">
+            <div class="no-print lg:hidden sticky top-0 z-30 bg-white border-b border-gray-200 h-14 flex items-center justify-between px-4">
                 <div class="flex items-center gap-2.5">
                     <button @click="sidebarOpen = !sidebarOpen" class="p-1.5 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none" aria-label="Buka Menu">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -469,9 +480,9 @@
                 </div>
                 <div class="flex items-center gap-2">
                     @if (Auth::user()?->foto_profil_url)
-                        <img src="{{ Auth::user()->foto_profil_url }}" alt="{{ Auth::user()->name }}" class="w-7 h-7 rounded-full object-cover border border-gray-200 shadow-xs" />
+                        <img src="{{ Auth::user()->foto_profil_url }}" alt="{{ $sidebarDisplayName }}" class="w-7 h-7 rounded-full object-cover border border-gray-200 shadow-xs" />
                     @endif
-                    <span class="text-xs font-semibold text-gray-700">{{ Auth::user()->name ?? 'Pengguna' }}</span>
+                    <span class="text-xs font-semibold text-gray-700">{{ $sidebarDisplayName }}</span>
                 </div>
             </div>
 
@@ -482,7 +493,7 @@
                 </div>
 
                 <!-- Footer -->
-                <footer class="mt-auto border-t border-gray-200/80 bg-white px-4 sm:px-8 py-5">
+                <footer class="no-print mt-auto border-t border-gray-200/80 bg-white px-4 sm:px-8 py-5">
                     <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] sm:text-xs text-gray-500">
                         <div>
                             &copy; 2026 Balai Harta Peninggalan - Direktorat Jenderal Administrasi Hukum Umum, Kemenkum RI

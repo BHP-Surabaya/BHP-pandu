@@ -63,10 +63,10 @@ class DatabaseSeeder extends Seeder
         $this->call(KasubbagAccountSeeder::class);
 
         // Akun JFKK Pertama (Kurator Keperdataan Pertama)
-        User::firstOrCreate(
+        User::updateOrCreate(
             ['email' => 'jfkk.pertama@pandubhp.go.id'],
             [
-                'name' => 'Iman, S.H.',
+                'name' => 'JFKK PERTAMA',
                 'password' => bcrypt('password'),
                 'role' => 'petugas',
                 'pekerjaan' => 'Kurator Keperdataan Pertama',
@@ -77,10 +77,10 @@ class DatabaseSeeder extends Seeder
         );
 
         // Akun JFKK Muda (Kurator Keperdataan Muda)
-        User::firstOrCreate(
+        User::updateOrCreate(
             ['email' => 'jfkk.muda@pandubhp.go.id'],
             [
-                'name' => 'Lutfy, S.H.',
+                'name' => 'JFKK MUDA',
                 'password' => bcrypt('password'),
                 'role' => 'kurator_muda',
                 'pekerjaan' => 'Kurator Keperdataan Muda',
@@ -91,10 +91,10 @@ class DatabaseSeeder extends Seeder
         );
 
         // Akun JFKK Madya (Kurator Keperdataan Madya)
-        User::firstOrCreate(
+        User::updateOrCreate(
             ['email' => 'jfkk.madya@pandubhp.go.id'],
             [
-                'name' => 'Inara, S.H., M.H.',
+                'name' => 'JFKK MADYA',
                 'password' => bcrypt('password'),
                 'role' => 'kurator_madya',
                 'pekerjaan' => 'Kurator Keperdataan Madya',

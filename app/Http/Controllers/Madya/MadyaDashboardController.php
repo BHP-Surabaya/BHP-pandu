@@ -91,8 +91,8 @@ class MadyaDashboardController extends Controller
                 'dokumen_terkunci' => (bool) ($item->dokumen_terkunci ?? false),
                 'dokumen_count' => $item->dokumens->count(),
                 'salinan_count' => 2,
-                'petugas_pertama' => $item->diverifikasi_oleh ?? 'Iman, S.H.',
-                'petugas_muda' => 'Lutfy, S.H.',
+                'petugas_pertama' => $item->diverifikasi_oleh ?? 'JFKK PERTAMA',
+                'petugas_muda' => 'JFKK MUDA',
                 'catatan' => $item->disposisi_kasi ?? 'Sampul wasiat tertutup siap dibuka bersama notaris.',
                 'dokumen_list' => $dokumenList,
             ];
@@ -141,7 +141,7 @@ class MadyaDashboardController extends Controller
                 'tanggal_selesai' => $item->updated_at?->translatedFormat('d F Y') ?? now()->translatedFormat('d F Y'),
                 'status_hasil' => 'selesai',
                 'status_label' => 'Selesai & Diarsipkan',
-                'kurator_madya' => auth()->user()?->name ?? 'Inara, S.H., M.H.',
+                'kurator_madya' => auth()->user()?->name ?? 'JFKK MADYA',
                 'catatan' => $item->catatan_petugas ?? 'Berita Acara dan 2 salinan dokumen telah dicetak dan berkas diarsipkan.',
                 'dokumen_terkunci' => (bool) ($item->dokumen_terkunci ?? false),
             ];
@@ -168,18 +168,22 @@ class MadyaDashboardController extends Controller
         }
 
         $existingBa = $permohonan->data_berita_acara ?? [];
-        $hasUploadedSuratKuasa = $permohonan->dokumens->where('jenis_dokumen', 'surat_kuasa')->isNotEmpty();
-        $adaSuratKuasa = isset($existingBa['ada_surat_kuasa']) ? (bool) $existingBa['ada_surat_kuasa'] : $hasUploadedSuratKuasa;
+        $penjadwalan = $permohonan->data_penjadwalan ?? [];
+        $hasUploadedSuratKuasa = $permohonan->dokumens->whereIn('jenis_dokumen', ['surat_kuasa_khusus', 'surat_kuasa'])->isNotEmpty();
+        $adaSuratKuasa = isset($existingBa['ada_surat_kuasa'])
+            ? (bool) $existingBa['ada_surat_kuasa']
+            : (isset($penjadwalan['perlu_surat_kuasa']) ? (bool) $penjadwalan['perlu_surat_kuasa'] : $hasUploadedSuratKuasa);
 
         $jadwal = $permohonan->jadwal_pembukaan ?? now();
         $tglStr = $existingBa['tanggal'] ?? $jadwal->format('Y-m-d');
 
+        $selectedKuasa = $penjadwalan['surat_kuasa']['penerima_kuasa'] ?? null;
         $defaultPihak1 = $adaSuratKuasa ? [
-            'pihak_pertama_nama' => auth()->user()?->name ?? 'Ayu Rachmawati, S.H., M.Kn.',
-            'pihak_pertama_nip' => '198405122010122001',
-            'pihak_pertama_jabatan' => 'Kurator Keperdataan Ahli Madya',
+            'pihak_pertama_nama' => $selectedKuasa['nama'] ?? (auth()->user()?->name ?? 'Ayu Rachmawati, S.H., M.Kn.'),
+            'pihak_pertama_nip' => $selectedKuasa['nip'] ?? '198405122010122001',
+            'pihak_pertama_jabatan' => $selectedKuasa['jabatan'] ?? 'Kurator Keperdataan Ahli Madya',
         ] : [
-            'pihak_pertama_nama' => 'Hendro Setyawan, S.H., M.H.',
+            'pihak_pertama_nama' => ($penjadwalan['perlu_surat_kuasa'] ?? null) === false ? 'Hendra Andy Satya Gurning' : 'Hendro Setyawan, S.H., M.H.',
             'pihak_pertama_nip' => '197503182001121001',
             'pihak_pertama_jabatan' => 'Kepala Balai Harta Peninggalan Surabaya',
         ];
@@ -446,7 +450,7 @@ class MadyaDashboardController extends Controller
         }
 
         $request->validate([
-            'jenis_dokumen' => ['required', 'string', 'in:persetujuan_jadwal,surat_kuasa,daftar_hadir,berita_acara,wasiat_tertutup,dokumentasi'],
+            'jenis_dokumen' => ['required', 'string', 'in:persetujuan_jadwal,surat_kuasa,surat_kuasa_khusus,daftar_hadir,berita_acara,wasiat_tertutup,dokumentasi'],
             'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
 
@@ -708,8 +712,8 @@ class MadyaDashboardController extends Controller
             'dokumen_count' => count($dokumenList),
             'dokumen_total' => max(count($dokumenList), 4),
             'tipe_badge' => 'purple',
-            'petugas_pertama' => $permohonan->diverifikasi_oleh ?? 'Iman, S.H.',
-            'petugas_muda' => 'Lutfy, S.H.',
+            'petugas_pertama' => $permohonan->diverifikasi_oleh ?? 'JFKK PERTAMA',
+            'petugas_muda' => 'JFKK MUDA',
             'catatan' => $permohonan->catatan_petugas ?? 'Sampul wasiat tertutup siap dibuka.',
             'dokumen_list' => $dokumenList,
         ];
@@ -734,6 +738,7 @@ class MadyaDashboardController extends Controller
         return VerifikasiChecklistService::mapDokumenList($permohonan, [
             'persetujuan_jadwal' => 'Surat Persetujuan Jadwal.pdf',
             'surat_kuasa' => 'Surat Kuasa Notaris / Pejabat.pdf',
+            'surat_kuasa_khusus' => 'Surat Kuasa Khusus Kepala BHP.pdf',
             'daftar_hadir' => 'Daftar Hadir Sidang.pdf',
             'berita_acara' => 'Berita Acara Pembukaan Wasiat.pdf',
             'wasiat_tertutup' => 'Akta Wasiat Tertutup.pdf',
@@ -749,7 +754,8 @@ class MadyaDashboardController extends Controller
     protected function getDokumenSlots(Permohonan $permohonan): array
     {
         $ba = $permohonan->data_berita_acara ?? [];
-        $adaSuratKuasa = $ba['ada_surat_kuasa'] ?? false;
+        $penjadwalan = $permohonan->data_penjadwalan ?? [];
+        $adaSuratKuasa = $ba['ada_surat_kuasa'] ?? ($penjadwalan['perlu_surat_kuasa'] ?? false);
 
         return [
             [
@@ -759,9 +765,9 @@ class MadyaDashboardController extends Controller
                 'required' => true,
             ],
             [
-                'key' => 'surat_kuasa',
+                'key' => 'surat_kuasa_khusus',
                 'judul' => 'Surat Kuasa Khusus',
-                'deskripsi' => 'Surat kuasa dari Kepala Balai kepada Kurator Madya (wajib jika pembukaan dikuasakan).',
+                'deskripsi' => 'Surat kuasa dari Kepala Balai kepada pegawai penerima kuasa (wajib jika pembukaan dikuasakan).',
                 'required' => (bool) $adaSuratKuasa,
             ],
             [

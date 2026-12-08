@@ -102,6 +102,8 @@ class MadyaDashboardTest extends TestCase
         $response->assertSee('Daftar Layanan');
         $response->assertSee('SLA Layanan');
         $response->assertSee('Jadwal Pembukaan');
+        $response->assertSee('JFKK MADYA');
+        $response->assertSee('Kurator Keperdataan Madya');
     }
 
     public function test_madya_history_page_renders_successfully(): void

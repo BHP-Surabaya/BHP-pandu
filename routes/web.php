@@ -101,6 +101,21 @@ Route::middleware(['auth', 'role:kurator_muda,muda'])->prefix('muda')->name('mud
     Route::get('/history', [MudaDashboardController::class, 'history'])->name('history');
     Route::get('/verifikasi/{id}', [MudaDashboardController::class, 'show'])->name('verifikasi.show');
     Route::post('/verifikasi/{id}/tindak-lanjut', [MudaDashboardController::class, 'tindakLanjut'])->name('tindak-lanjut');
+
+    // Penjadwalan Pembukaan -> Persetujuan Jadwal & Surat Kuasa
+    Route::get('/jadwal/{id}', [MudaDashboardController::class, 'persetujuanJadwalShow'])->name('jadwal.show');
+    Route::post('/jadwal/{id}/upload-persetujuan', [MudaDashboardController::class, 'uploadPersetujuanJadwal'])->name('jadwal.upload-persetujuan');
+    Route::post('/jadwal/{id}/keputusan', [MudaDashboardController::class, 'simpanKeputusanJadwal'])->name('jadwal.keputusan');
+    Route::post('/jadwal/{id}/pilih-kuasa', [MudaDashboardController::class, 'pilihTindakLanjutKuasa'])->name('jadwal.pilih-kuasa');
+    Route::get('/jadwal/{id}/surat-kuasa', [MudaDashboardController::class, 'suratKuasaShow'])->name('jadwal.surat-kuasa');
+    Route::post('/jadwal/{id}/surat-kuasa', [MudaDashboardController::class, 'simpanSuratKuasa'])->name('jadwal.surat-kuasa.store');
+    Route::post('/jadwal/{id}/upload-surat-kuasa', [MudaDashboardController::class, 'uploadSuratKuasa'])->name('jadwal.upload-surat-kuasa');
+    Route::post('/jadwal/{id}/lanjut-penerbitan', [MudaDashboardController::class, 'lanjutPenerbitan'])->name('jadwal.lanjut-penerbitan');
+
+    // Buat Daftar Hadir
+    Route::get('/daftar-hadir/{id}', [MudaDashboardController::class, 'daftarHadirShow'])->name('daftar-hadir.show');
+
+    // Endpoint kompatibilitas tindak lanjut jadwal & penerbitan
     Route::post('/jadwal/{id}/tindak-lanjut', [MudaDashboardController::class, 'tindakLanjutJadwal'])->name('jadwal.tindak-lanjut');
     Route::post('/dokumen/{id}/terbitkan', [MudaDashboardController::class, 'terbitkanDokumen'])->name('dokumen.terbitkan');
 });

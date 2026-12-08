@@ -105,6 +105,9 @@ class PetugasDashboardTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('MENU UTAMA');
+        $response->assertSee('JFKK PERTAMA');
+        $response->assertSee('Kurator Keperdataan Pertama');
+        $response->assertDontSee('Iman, S.H.');
         $response->assertSeeInOrder([
             'Verifikasi Persyaratan',
             'Proses Barcode',

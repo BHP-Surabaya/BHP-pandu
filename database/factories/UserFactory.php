@@ -117,7 +117,7 @@ class UserFactory extends Factory
     public function jfkkPertama(): static
     {
         return $this->state(fn (array $attributes) => [
-            'name' => 'Iman, S.H.',
+            'name' => 'JFKK PERTAMA',
             'email' => 'jfkk.pertama@pandubhp.go.id',
             'role' => 'petugas',
             'pekerjaan' => 'Kurator Keperdataan Pertama',
@@ -132,7 +132,7 @@ class UserFactory extends Factory
     public function jfkkMuda(): static
     {
         return $this->state(fn (array $attributes) => [
-            'name' => 'Lutfy, S.H.',
+            'name' => 'JFKK MUDA',
             'email' => 'jfkk.muda@pandubhp.go.id',
             'role' => 'kurator_muda',
             'pekerjaan' => 'Kurator Keperdataan Muda',
@@ -147,7 +147,7 @@ class UserFactory extends Factory
     public function jfkkMadya(): static
     {
         return $this->state(fn (array $attributes) => [
-            'name' => 'Inara, S.H., M.H.',
+            'name' => 'JFKK MADYA',
             'email' => 'jfkk.madya@pandubhp.go.id',
             'role' => 'kurator_madya',
             'pekerjaan' => 'Kurator Keperdataan Madya',
