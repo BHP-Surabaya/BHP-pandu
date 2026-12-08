@@ -59,7 +59,7 @@
 
                 <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-gray-200 text-xs font-semibold text-gray-700 shadow-2xs">
                     <span class="w-2 h-2 rounded-full {{ $jadwalData['sla_level'] === 'danger' ? 'bg-red-500' : ($jadwalData['sla_level'] === 'warning' ? 'bg-amber-500' : 'bg-emerald-500') }}"></span>
-                    <span>SLA: {{ $jadwalData['sla_hari_tersisa'] }} hari tersisa (Hari ke-{{ $jadwalData['sla_hari_ke'] }} dari {{ $jadwalData['sla_total_hari'] }})</span>
+                    <span>Standar Waktu Layanan: {{ $jadwalData['sla_hari_tersisa'] }} hari tersisa (Hari ke-{{ $jadwalData['sla_hari_ke'] }} dari {{ $jadwalData['sla_total_hari'] }})</span>
                 </div>
             </div>
 
@@ -145,7 +145,7 @@
                     </div>
 
                     <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">BATAS AKHIR SLA</span>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">BATAS AKHIR STANDAR WAKTU LAYANAN</span>
                         <span class="font-bold text-gray-900 mt-1 block">{{ $jadwalData['batas_sla'] }}</span>
                     </div>
 
@@ -498,7 +498,7 @@
                                 <td class="py-1 font-semibold">{{ $jadwalData['jadwal_diajukan_full'] }}</td>
                             </tr>
                             <tr>
-                                <td class="py-1">Batas akhir SLA</td>
+                                <td class="py-1">Batas akhir standar waktu layanan</td>
                                 <td class="py-1">:</td>
                                 <td class="py-1">{{ $jadwalData['batas_sla'] }}</td>
                             </tr>

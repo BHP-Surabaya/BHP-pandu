@@ -85,14 +85,15 @@ class BendaharaPnbpTest extends TestCase
         $response = $this->actingAs($bendahara)->get(route('bendahara.verifikasi.index'));
 
         $response->assertOk();
-        $response->assertSee('Verifikasi PNBP &amp; SLA Layanan', false);
+        $response->assertSee('Verifikasi PNBP &amp; Standar Waktu Layanan', false);
         $response->assertSee('Daftar Antrean Verifikasi PNBP');
         $response->assertSee('Sudah Bayar');
         $response->assertSee('Belum Bayar');
         $response->assertSee('Reminder ke Pemohon');
-        $response->assertSee('SLA Terlampaui');
+        $response->assertSee('Standar Waktu Layanan Terlampaui');
         $response->assertSee('Tanggung Jawab Bendahara');
-        $response->assertDontSee('Batas SLA 14 Hari');
+        $response->assertDontSee('Batas Standar Waktu Layanan 14 Hari');
+        $response->assertDontSee('SLA Terlampaui');
         $response->assertDontSee('Harus Daftar Ulang');
         $response->assertSee('Rp 500.000');
         $response->assertDontSee('Kirim Reminder');
@@ -316,7 +317,7 @@ class BendaharaPnbpTest extends TestCase
         $response->assertOk();
         $response->assertSee('WST-20261101-OVERDUE');
         $response->assertDontSee('WST-20261101-PAID');
-        $response->assertSee('SLA 14 Hari Kalender Terlampaui');
+        $response->assertSee('Standar Waktu Layanan 14 Hari Kalender Terlampaui');
         $response->assertSee('Tanggung jawab Bendahara (kelolosan verifikasi)');
         $response->assertViewHas('stats', function (array $stats): bool {
             return ($stats['kadaluarsa'] ?? 0) === 1

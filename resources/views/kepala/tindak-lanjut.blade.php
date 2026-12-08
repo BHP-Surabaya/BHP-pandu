@@ -121,7 +121,7 @@
                                 Nama Pemohon
                             </th>
                             <th scope="col" class="py-3 px-5 text-[10px] font-bold uppercase tracking-wider text-gray-400 w-64">
-                                SLA
+                                Standar Waktu Layanan
                             </th>
                             <th scope="col" class="py-3 px-5 text-[10px] font-bold uppercase tracking-wider text-gray-400 text-center w-56">
                                 Aksi
@@ -240,7 +240,7 @@
                                 Nama Pemohon
                             </th>
                             <th scope="col" class="py-3 px-5 text-[10px] font-bold uppercase tracking-wider text-gray-400 w-64">
-                                SLA
+                                Standar Waktu Layanan
                             </th>
                             <th scope="col" class="py-3 px-5 text-[10px] font-bold uppercase tracking-wider text-gray-400">
                                 Aksi
@@ -273,7 +273,7 @@
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                             </svg>
-                                            <span x-text="item.hari_berjalan + ' / ' + item.standar_sla + ' Hari • ' + (item.sla_label || 'SLA Aman')"></span>
+                                            <span x-text="item.hari_berjalan + ' / ' + item.standar_sla + ' Hari • ' + (item.sla_label || 'Standar Waktu Layanan Aman')"></span>
                                         </div>
 
                                         <!-- Progress Bar Line -->

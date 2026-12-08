@@ -155,7 +155,7 @@
                                 </td>
                                 <td class="py-4 px-5">
                                     <span class="font-semibold text-gray-800 block" x-text="item.durasi_hari + ' Hari'"></span>
-                                    <span class="text-[10px] text-emerald-600 font-bold" x-text="item.durasi_hari <= 14 ? 'Memenuhi Standar SLA' : 'Selesai Terlambat'"></span>
+                                    <span class="text-[10px] text-emerald-600 font-bold" x-text="item.durasi_hari <= 14 ? 'Memenuhi Standar Waktu Layanan' : 'Selesai Terlambat'"></span>
                                 </td>
                                 <td class="py-4 px-5 text-center">
                                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">

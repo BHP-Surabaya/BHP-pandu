@@ -392,7 +392,7 @@ class KepalaDashboardController extends Controller
                 'hari_berjalan' => 17,
                 'standar_sla' => 14,
                 'sla_status' => 'lebih',
-                'sla_label' => 'SLA Lebih',
+                'sla_label' => 'Standar Waktu Layanan Lebih',
                 'sla_persen' => 100,
                 'dokumen' => [
                     'judul' => 'BERITA ACARA SUMPAH & PENETAPAN WALI PENGAWAS',
@@ -419,7 +419,7 @@ class KepalaDashboardController extends Controller
                 'hari_berjalan' => 11,
                 'standar_sla' => 14,
                 'sla_status' => 'mendekati',
-                'sla_label' => 'SLA Mendekati',
+                'sla_label' => 'Standar Waktu Layanan Mendekati',
                 'sla_persen' => 78,
                 'dokumen' => [
                     'judul' => 'SURAT KETERANGAN HAK WARIS (SKHW)',
@@ -446,7 +446,7 @@ class KepalaDashboardController extends Controller
                 'hari_berjalan' => 11,
                 'standar_sla' => 14,
                 'sla_status' => 'mendekati',
-                'sla_label' => 'SLA Mendekati',
+                'sla_label' => 'Standar Waktu Layanan Mendekati',
                 'sla_persen' => 78,
                 'dokumen' => [
                     'judul' => 'SURAT PENETAPAN PENCAIRAN UANG PIHAK KETIGA (KONSINYASI)',
@@ -472,7 +472,7 @@ class KepalaDashboardController extends Controller
                 'hari_berjalan' => 8,
                 'standar_sla' => 14,
                 'sla_status' => 'aman',
-                'sla_label' => 'SLA Aman',
+                'sla_label' => 'Standar Waktu Layanan Aman',
                 'sla_persen' => 57,
                 'dokumen' => [
                     'judul' => 'BERITA ACARA VERIFIKASI TAGIHAN KREDITOR KEPAILITAN',
@@ -497,7 +497,7 @@ class KepalaDashboardController extends Controller
                 'hari_berjalan' => 7,
                 'standar_sla' => 14,
                 'sla_status' => 'aman',
-                'sla_label' => 'SLA Aman',
+                'sla_label' => 'Standar Waktu Layanan Aman',
                 'sla_persen' => 50,
                 'dokumen' => [
                     'judul' => 'PENETAPAN PENGURUSAN HARTA PENINGGALAN TIDAK TERURUS',
@@ -522,7 +522,7 @@ class KepalaDashboardController extends Controller
                 'hari_berjalan' => 3,
                 'standar_sla' => 14,
                 'sla_status' => 'aman',
-                'sla_label' => 'SLA Aman',
+                'sla_label' => 'Standar Waktu Layanan Aman',
                 'sla_persen' => 21,
                 'dokumen' => [
                     'judul' => 'BERITA ACARA SIDANG PEMBUKAAN WASIAT TERTUTUP',
@@ -547,7 +547,7 @@ class KepalaDashboardController extends Controller
                 'hari_berjalan' => 2,
                 'standar_sla' => 14,
                 'sla_status' => 'aman',
-                'sla_label' => 'SLA Aman',
+                'sla_label' => 'Standar Waktu Layanan Aman',
                 'sla_persen' => 14,
                 'dokumen' => [
                     'judul' => 'PENETAPAN PEMISAHAN HARTA PENINGGALAN (BOEDELSCHEIDING)',
@@ -581,7 +581,7 @@ class KepalaDashboardController extends Controller
                 'hari_berjalan' => 5,
                 'standar_sla' => 14,
                 'sla_status' => 'aman',
-                'sla_label' => 'SLA Aman',
+                'sla_label' => 'Standar Waktu Layanan Aman',
                 'sla_persen' => 36,
                 'status_tahap' => 'Masuk Akun Pertama (Menunggu Barcode & TTE)',
                 'dokumen' => [

@@ -84,7 +84,7 @@
                                 Pemohon
                             </th>
                             <th scope="col" class="py-3.5 px-4">
-                                SLA Layanan
+                                Standar Waktu Layanan
                             </th>
                             <th scope="col" class="py-3.5 px-4">
                                 Jadwal Pembukaan
@@ -138,7 +138,7 @@
                                     </div>
                                     <div class="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5">
                                         <span class="w-2 h-2 rounded-full shrink-0 {{ ($item['sla_badge'] ?? '') === 'red' ? 'bg-rose-500' : (($item['sla_badge'] ?? '') === 'yellow' ? 'bg-amber-500' : 'bg-emerald-500') }}"></span>
-                                        <span>{{ $item['sla_sisa'] ?? 'SLA Aktif' }}</span>
+                                        <span>{{ $item['sla_sisa'] ?? 'Standar Waktu Layanan Aktif' }}</span>
                                         @if (!empty($item['sla_progress']))
                                             <span class="text-slate-400 text-[11px]">({{ $item['sla_progress'] }})</span>
                                         @endif

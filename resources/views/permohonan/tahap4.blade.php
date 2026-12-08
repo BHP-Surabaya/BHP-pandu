@@ -563,10 +563,10 @@
 
                 <div class="p-6">
                     <div class="bg-gradient-to-br from-blue-50/70 via-indigo-50/40 to-purple-50/50 rounded-xl p-5 border border-blue-100">
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 items-center">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-center">
                             <div>
                                 <span class="text-xs font-semibold text-gray-500 block mb-1">Nomor Voucher PNBP:</span>
-                                @if ($permohonan->voucher?->nomor_voucher)
+                                @if ($permohonan->voucher?->nomor_voucher && ! str_starts_with($permohonan->voucher->nomor_voucher, 'PENDING-'))
                                     <div class="font-mono text-base sm:text-lg font-black text-[#0b2942] tracking-wide">
                                         {{ $permohonan->voucher->nomor_voucher }}
                                     </div>
@@ -587,7 +587,7 @@
 
                             <div>
                                 <span class="text-xs font-semibold text-gray-500 block mb-1">Status Pembayaran:</span>
-                                @if ($permohonan->voucher && $permohonan->voucher->status_pembayaran === 'lunas')
+                                @if ($permohonan->voucher && $permohonan->voucher->isLunas())
                                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                                         Lunas Terbayar
@@ -595,6 +595,27 @@
                                 @else
                                     <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200">
                                         Menunggu Verifikasi Pembayaran
+                                    </span>
+                                @endif
+                            </div>
+
+                            <div>
+                                <span class="text-xs font-semibold text-gray-500 block mb-1">Bukti Pembayaran:</span>
+                                @if ($permohonan->voucher?->file_voucher)
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            Terunggah
+                                        </span>
+                                        <a href="{{ route('secure.voucher.show', $permohonan->voucher->id) }}"
+                                           target="_blank"
+                                           class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-md bg-[#edf4fb] text-[#0066cc] hover:bg-[#d8e9f8] transition">
+                                            Lihat Bukti
+                                        </a>
+                                    </div>
+                                @else
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+                                        Belum Diunggah
                                     </span>
                                 @endif
                             </div>

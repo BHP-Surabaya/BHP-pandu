@@ -97,7 +97,7 @@
             <div class="flex flex-wrap items-center gap-2">
                 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-white border border-gray-200 text-gray-700 shadow-2xs">
                     <span class="w-2 h-2 rounded-full {{ ($layanan['sla_level'] ?? '') === 'danger' ? 'bg-red-500' : (($layanan['sla_level'] ?? '') === 'warning' ? 'bg-amber-500' : 'bg-emerald-500') }}"></span>
-                    <span>Status SLA: {{ $layanan['sla_hari_tersisa'] ?? 14 }} hari tersisa (Hari ke-{{ $layanan['sla_hari_ke'] ?? 1 }} dari {{ $layanan['sla_total_hari'] ?? 14 }})</span>
+                    <span>Status Standar Waktu Layanan: {{ $layanan['sla_hari_tersisa'] ?? 14 }} hari tersisa (Hari ke-{{ $layanan['sla_hari_ke'] ?? 1 }} dari {{ $layanan['sla_total_hari'] ?? 14 }})</span>
                 </div>
 
                 <button type="button"
@@ -314,7 +314,7 @@
                             <div><span class="text-gray-400 block text-[10px] uppercase font-bold">Nomor Layanan</span><strong class="font-mono">{{ $layanan['nomor_layanan'] }}</strong></div>
                             <div><span class="text-gray-400 block text-[10px] uppercase font-bold">Jenis Layanan</span><strong>{{ $layanan['jenis_layanan'] }}</strong></div>
                             <div><span class="text-gray-400 block text-[10px] uppercase font-bold">Tanggal Masuk</span><strong>{{ $layanan['tanggal_masuk'] }}</strong></div>
-                            <div><span class="text-gray-400 block text-[10px] uppercase font-bold">Batas Akhir SLA</span><strong>{{ $layanan['batas_sla'] }}</strong></div>
+                            <div><span class="text-gray-400 block text-[10px] uppercase font-bold">Batas Akhir Standar Waktu Layanan</span><strong>{{ $layanan['batas_sla'] }}</strong></div>
                         </div>
                         <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5">
                             <div class="text-[10px] font-bold uppercase tracking-wider text-rose-800">PETUNJUK PERBAIKAN YANG DIPERLUKAN</div>

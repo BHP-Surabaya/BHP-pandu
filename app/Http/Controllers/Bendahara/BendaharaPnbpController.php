@@ -92,7 +92,7 @@ class BendaharaPnbpController extends Controller
                 'reminder_count' => $reminderCount,
                 'reminder_sent_at' => $voucher?->reminder_sent_at ? $voucher->reminder_sent_at->translatedFormat('d M Y, H.i').' WIB' : null,
                 'keterangan_sla' => $isExpired
-                    ? 'SLA 14 hari kalender terlampaui — menjadi tanggung jawab Bendahara.'
+                    ? 'Standar waktu layanan 14 hari kalender terlampaui — menjadi tanggung jawab Bendahara.'
                     : ($statusPnbp === 'sudah_bayar'
                         ? 'Telah diverifikasi lunas.'
                         : ($reminderCount > 0 ? "Reminder terkirim ({$reminderCount}x) ke pemohon." : 'Perlu reminder pembayaran ke pemohon.')),
