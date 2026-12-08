@@ -1,6 +1,6 @@
 <x-portal-layout>
     <x-slot:title>
-        Verifikasi PNBP &amp; Pemantauan SLA - Bendahara Penerimaan BHP
+        Verifikasi PNBP &amp; Pemantauan Standar Waktu Layanan - Bendahara Penerimaan BHP
     </x-slot:title>
 
     <div class="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-7" x-data="{
@@ -97,10 +97,10 @@
                         <span>Portal Bendahara Penerimaan BHP</span>
                     </div>
                     <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
-                        Verifikasi PNBP &amp; SLA Layanan
+                        Verifikasi PNBP &amp; Standar Waktu Layanan
                     </h1>
                     <p class="text-sm text-gray-500 mt-1">
-                        Pemantauan status pembayaran tagihan PNBP, pengiriman reminder ke pemohon, validasi NTPN/bukti voucher, dan pengawasan SLA 14 hari kalender.
+                        Pemantauan status pembayaran tagihan PNBP, pengiriman reminder ke pemohon, validasi NTPN/bukti voucher, dan pengawasan standar waktu layanan 14 hari kalender.
                     </p>
                 </div>
             </div>
@@ -209,7 +209,7 @@
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
                         <span class="text-xs sm:text-sm font-bold text-gray-800 leading-tight">
-                            SLA Terlampaui
+                            Standar Waktu Layanan Terlampaui
                         </span>
                         <span class="text-[11px] font-bold text-rose-600 leading-tight mt-0.5">
                             Tanggung Jawab Bendahara
@@ -407,7 +407,7 @@
                                             <svg class="w-3.5 h-3.5 text-rose-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
                                             </svg>
-                                            Lewat SLA
+                                            Lewat Standar Waktu Layanan
                                         </span>
                                     @else
                                         <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80">
@@ -430,7 +430,7 @@
                                         @endif
                                     @elseif ($item['is_expired'] ?? false)
                                         <span class="text-xs font-semibold text-rose-600 block">
-                                            SLA 14 Hari Kalender Terlampaui
+                                            Standar Waktu Layanan 14 Hari Kalender Terlampaui
                                         </span>
                                         <span class="text-[11px] text-rose-600 font-medium block mt-0.5">
                                             Tanggung jawab Bendahara (kelolosan verifikasi)
@@ -640,7 +640,7 @@
                         <!-- Peringatan Tanggung Jawab Bendahara Jika SLA 14 Hari Kalender Terlampaui -->
                         <template x-if="selectedItem?.is_expired">
                             <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-900 space-y-1">
-                                <p class="font-bold text-rose-800">SLA 14 Hari Kalender Terlampaui</p>
+                                <p class="font-bold text-rose-800">Standar Waktu Layanan 14 Hari Kalender Terlampaui</p>
                                 <p class="leading-relaxed">
                                     Permohonan ini melewati 14 hari kalender tanpa verifikasi status pembayaran. Kelolosan ini menjadi <strong>tanggung jawab Bendahara</strong> dan permohonan tetap dapat diverifikasi tanpa pendaftaran ulang oleh pemohon.
                                 </p>
@@ -838,7 +838,7 @@
                         <div>
                             <span class="text-[10px] font-bold tracking-widest uppercase block"
                                   :class="selectedItem?.is_expired ? 'text-rose-600' : 'text-amber-600'">
-                                PEMUTAKHIRAN SLA · 14 HARI
+                                PEMUTAKHIRAN STANDAR WAKTU LAYANAN · 14 HARI
                             </span>
                             <h3 class="text-xl font-black text-slate-900 tracking-tight mt-0.5" 
                                 x-text="selectedItem?.is_expired ? 'Masa Pembayaran Kadaluarsa' : 'Pemantauan Batas Waktu PNBP'">
@@ -921,7 +921,7 @@
                             <svg class="w-4 h-4 text-[#1d68d8]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
                             </svg>
-                            <span>Ketentuan SLA Pembayaran:</span>
+                            <span>Ketentuan Standar Waktu Layanan Pembayaran:</span>
                         </p>
                         <p class="leading-relaxed text-slate-600">
                             Berdasarkan ketentuan Simponi Kemenkeu, kode billing PNBP berlaku selama <strong>14 hari kalender</strong> sejak diterbitkan.

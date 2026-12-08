@@ -407,6 +407,7 @@ class PermohonanWasiatTest extends TestCase
         $response->assertSee('Bambang Hartono');
         $response->assertSee('3578011234560001');
         $response->assertSee('08123456789');
+        $response->assertSee('Unggah Bukti Sudah Bayar');
     }
 
     public function test_user_cannot_view_other_users_tahap_3(): void
@@ -424,7 +425,7 @@ class PermohonanWasiatTest extends TestCase
         $response->assertStatus(403);
     }
 
-    public function test_user_can_finish_tahap_3_and_proceed_to_tahap_4(): void
+    public function test_tahap_3_requires_bukti_bayar_when_not_yet_uploaded(): void
     {
         $user = User::factory()->notaris()->create();
         $permohonan = Permohonan::create([
@@ -433,18 +434,38 @@ class PermohonanWasiatTest extends TestCase
             'status' => 'draft',
         ]);
 
+        $response = $this->actingAs($user)
+            ->from(route('permohonan.tahap3', $permohonan->id))
+            ->post(route('permohonan.tahap3.store', $permohonan->id));
+
+        $response->assertRedirect(route('permohonan.tahap3', $permohonan->id));
+        $response->assertSessionHasErrors('bukti_bayar');
+    }
+
+    public function test_user_can_proceed_to_tahap_4_without_reuploading_when_bukti_bayar_already_exists(): void
+    {
+        $user = User::factory()->notaris()->create();
+        $permohonan = Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-20260907-006B',
+            'status' => 'draft',
+        ]);
+        $permohonan->voucher()->create([
+            'nomor_voucher' => 'AHU-001008002-EXISTING',
+            'status_pembayaran' => 'belum_bayar',
+            'file_voucher' => 'vouchers/'.$permohonan->id.'/existing.jpg',
+        ]);
+
         $response = $this->actingAs($user)->post(route('permohonan.tahap3.store', $permohonan->id));
 
         $response->assertRedirect(route('permohonan.tahap4', $permohonan->id));
-
-        $this->assertDatabaseHas('permohonans', [
-            'id' => $permohonan->id,
-            'status' => 'draft',
-        ]);
+        $this->assertSame('vouchers/'.$permohonan->id.'/existing.jpg', $permohonan->fresh()->voucher->file_voucher);
     }
 
     public function test_user_can_submit_nomor_voucher_in_tahap_3(): void
     {
+        Storage::fake('local');
+
         $user = User::factory()->notaris()->create();
         $permohonan = Permohonan::create([
             'user_id' => $user->id,
@@ -454,6 +475,7 @@ class PermohonanWasiatTest extends TestCase
 
         $response = $this->actingAs($user)->post(route('permohonan.tahap3.store', $permohonan->id), [
             'nomor_voucher' => 'AHU-001008002-99887766',
+            'bukti_bayar' => UploadedFile::fake()->image('bukti-bayar.jpg'),
         ]);
 
         $response->assertRedirect(route('permohonan.tahap4', $permohonan->id));
@@ -463,10 +485,13 @@ class PermohonanWasiatTest extends TestCase
             'nomor_voucher' => 'AHU-001008002-99887766',
             'status_pembayaran' => 'belum_bayar',
         ]);
+        Storage::disk('local')->assertExists($permohonan->fresh()->voucher->file_voucher);
     }
 
     public function test_tahap_3_validates_duplicate_nomor_voucher(): void
     {
+        Storage::fake('local');
+
         $user1 = User::factory()->notaris()->create();
         $permohonan1 = Permohonan::create([
             'user_id' => $user1->id,
@@ -487,9 +512,105 @@ class PermohonanWasiatTest extends TestCase
 
         $response = $this->actingAs($user2)->post(route('permohonan.tahap3.store', $permohonan2->id), [
             'nomor_voucher' => 'AHU-001008002-DUPLICATE',
+            'bukti_bayar' => UploadedFile::fake()->image('bukti-bayar.jpg'),
         ]);
 
         $response->assertSessionHasErrors('nomor_voucher');
+    }
+
+    public function test_user_can_upload_jpeg_bukti_bayar_with_nomor_voucher_in_tahap_3(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->notaris()->create();
+        $permohonan = Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-20260907-007C',
+            'status' => 'draft',
+        ]);
+
+        $proof = UploadedFile::fake()->image('bukti-bayar.jpeg');
+
+        $response = $this->actingAs($user)->post(route('permohonan.tahap3.store', $permohonan->id), [
+            'nomor_voucher' => 'AHU-001008002-55667788',
+            'bukti_bayar' => $proof,
+        ]);
+
+        $response->assertRedirect(route('permohonan.tahap4', $permohonan->id));
+
+        $permohonan->refresh();
+        $this->assertNotNull($permohonan->voucher);
+        $this->assertSame('AHU-001008002-55667788', $permohonan->voucher->nomor_voucher);
+        $this->assertNotNull($permohonan->voucher->file_voucher);
+        Storage::disk('local')->assertExists($permohonan->voucher->file_voucher);
+
+        $this->actingAs($user)
+            ->get(route('permohonan.tahap3', $permohonan->id))
+            ->assertOk()
+            ->assertSee('Sudah Diunggah')
+            ->assertSee('Lihat Bukti Saat Ini');
+
+        $this->actingAs($user)
+            ->get(route('permohonan.tahap4', $permohonan->id))
+            ->assertOk()
+            ->assertSee('AHU-001008002-55667788')
+            ->assertSee('Lihat Bukti');
+    }
+
+    public function test_user_can_upload_jpg_bukti_bayar_without_nomor_voucher_in_tahap_3(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->notaris()->create();
+        $permohonan = Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-20260907-007D',
+            'status' => 'draft',
+        ]);
+
+        $proof = UploadedFile::fake()->image('struk-pembayaran.jpg');
+
+        $response = $this->actingAs($user)->post(route('permohonan.tahap3.store', $permohonan->id), [
+            'bukti_bayar' => $proof,
+        ]);
+
+        $response->assertRedirect(route('permohonan.tahap4', $permohonan->id));
+
+        $permohonan->refresh();
+        $this->assertNotNull($permohonan->voucher);
+        $this->assertStringStartsWith('PENDING-', $permohonan->voucher->nomor_voucher);
+        $this->assertSame('belum_bayar', $permohonan->voucher->status_pembayaran);
+        $this->assertNotNull($permohonan->voucher->file_voucher);
+        Storage::disk('local')->assertExists($permohonan->voucher->file_voucher);
+
+        $this->actingAs($user)
+            ->get(route('permohonan.tahap4', $permohonan->id))
+            ->assertOk()
+            ->assertSee('Belum Diisi (Akan Disusulkan)')
+            ->assertSee('Lihat Bukti');
+    }
+
+    public function test_tahap_3_rejects_invalid_bukti_bayar_file_format(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->notaris()->create();
+        $permohonan = Permohonan::create([
+            'user_id' => $user->id,
+            'nomor_permohonan' => 'WST-20260907-007E',
+            'status' => 'draft',
+        ]);
+
+        $invalidFile = UploadedFile::fake()->create('catatan.txt', 20, 'text/plain');
+
+        $response = $this->actingAs($user)
+            ->from(route('permohonan.tahap3', $permohonan->id))
+            ->post(route('permohonan.tahap3.store', $permohonan->id), [
+                'bukti_bayar' => $invalidFile,
+            ]);
+
+        $response->assertSessionHasErrors('bukti_bayar');
+        $this->assertNull($permohonan->fresh()->voucher);
     }
 
     public function test_user_can_view_tahap_4_preview_page(): void

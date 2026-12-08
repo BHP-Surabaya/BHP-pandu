@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Kasi;
 
+use App\Models\AuditLog;
 use App\Models\Permohonan;
+use App\Models\Pewasiat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -90,7 +92,8 @@ class KasiDashboardTest extends TestCase
         $response->assertSee('Layanan Baru');
         $response->assertSee('W15.AHU.AHU.1.AH.06.09-00006');
         $response->assertSee('Fajar Nugroho');
-        $response->assertSee('Pemantauan SLA Layanan');
+        $response->assertSee('Pemantauan Standar Waktu Layanan');
+        $response->assertDontSee('Pemantauan SLA Layanan');
         $response->assertSee('Ahmad Rizki, S.T.');
         $response->assertSee('Kepala Seksi');
         $response->assertSee('PENUGASAN LAYANAN');
@@ -327,6 +330,82 @@ class KasiDashboardTest extends TestCase
         $response->assertSee('History Layanan');
         $response->assertSee('W15.AHU.AHU.1.AH.06.09-00003');
         $response->assertDontSee('W15.AHU.ACTIVE-00001');
+    }
+
+    public function test_kasi_pemantauan_shows_pewasiat_name_and_stage_progress_with_duration_without_detail_layanan(): void
+    {
+        $kasi = $this->createKasiUser();
+        $pemohon = $this->createPemohonUser('Notaris Utama');
+
+        $pertama = $this->createPermohonan($pemohon, [
+            'nomor_permohonan' => 'W15.AHU.STAGE-PERTAMA',
+            'status' => 'menunggu_verifikasi',
+            'disposisi_pic' => 'Iman, Lutfy, Inara',
+            'tanggal_disposisi' => now()->subDays(2),
+            'created_at' => now()->subDays(3),
+        ]);
+        Pewasiat::create([
+            'permohonan_id' => $pertama->id,
+            'nama_lengkap' => 'Almarhum Raden Soepomo',
+            'nik' => '3578011708520001',
+            'jenis_kelamin' => 'L',
+            'tempat_lahir' => 'Surabaya',
+            'tanggal_lahir' => '1952-08-17',
+            'tempat_tinggal_terakhir' => 'Kota Surabaya',
+            'tempat_kematian' => 'Surabaya',
+            'tanggal_kematian' => '2025-01-12',
+            'nomor_akta_kematian' => 'AK-001',
+            'tanggal_akta_kematian' => '2025-01-15',
+            'pejabat_pembuat_akta_kematian' => 'Disdukcapil Surabaya',
+            'nomor_surat_dpw' => 'DPW-001',
+            'tanggal_surat_dpw' => '2025-02-14',
+            'status_pencatatan' => 'Terdaftar',
+            'nomor_akta_penyimpanan' => 'WST-001',
+            'tanggal_akta_penyimpanan' => '2019-11-05',
+            'nama_notaris' => 'Notaris Utama',
+            'kedudukan_notaris' => 'Surabaya',
+            'status_kawin' => 'tidak_kawin',
+        ]);
+
+        $this->createPermohonan($pemohon, [
+            'nomor_permohonan' => 'W15.AHU.STAGE-MUDA',
+            'status' => 'proses_muda',
+            'disposisi_pic' => 'Iman, Lutfy, Inara',
+            'tanggal_disposisi' => now()->subDays(5),
+            'tanggal_diverifikasi' => now()->subDays(3),
+            'created_at' => now()->subDays(6),
+        ]);
+
+        $madya = $this->createPermohonan($pemohon, [
+            'nomor_permohonan' => 'W15.AHU.STAGE-MADYA',
+            'status' => 'proses_madya',
+            'disposisi_pic' => 'Iman, Lutfy, Inara',
+            'tanggal_disposisi' => now()->subDays(7),
+            'tanggal_diverifikasi' => now()->subDays(5),
+            'created_at' => now()->subDays(8),
+        ]);
+        $madyaLog = AuditLog::create([
+            'user_id' => $kasi->id,
+            'permohonan_id' => $madya->id,
+            'action' => 'jadwal_muda',
+            'description' => 'Diteruskan ke Kurator Madya.',
+        ]);
+        $madyaLog->forceFill(['created_at' => now()->subHours(5)])->save();
+
+        $response = $this->actingAs($kasi)->get(route('kasi.dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('NAMA PEWASIAT');
+        $response->assertSee('Almarhum Raden Soepomo');
+        $response->assertSee('Sampai Kurator Pertama');
+        $response->assertSee('Sudah 2 hari');
+        $response->assertSee('Sampai Kurator Muda');
+        $response->assertSee('Sudah 3 hari');
+        $response->assertSee('Sampai Kurator Madya');
+        $response->assertSee('Sudah 5 jam');
+
+        $pemantauanSection = str($response->getContent())->after('id="pemantauan-sla"');
+        $this->assertFalse(str_contains($pemantauanSection, 'DETAIL LAYANAN'));
     }
 
     public function test_kasi_sidebar_badge_shows_perlu_disposisi_count(): void

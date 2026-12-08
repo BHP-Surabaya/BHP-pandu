@@ -1,6 +1,6 @@
 <x-portal-layout>
     <x-slot:title>
-        Disposisi &amp; Pemantauan SLA Layanan - Kepala Seksi BHP
+        Disposisi &amp; Pemantauan Standar Waktu Layanan - Kepala Seksi BHP
     </x-slot:title>
 
     @php
@@ -114,7 +114,7 @@
         <!-- Header Page -->
         <div class="pb-4 border-b border-gray-200">
             <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0c2a55] tracking-tight">
-                Disposisi Layanan &amp; Pemantauan SLA
+                Disposisi Layanan &amp; Pemantauan Standar Waktu Layanan
             </h1>
             <p class="text-xs sm:text-sm text-gray-500 mt-1">
                 Portal Pelayanan Kepala Seksi (KASI) Balai Harta Peninggalan Surabaya.
@@ -206,10 +206,10 @@
                         {{ $stats['sla_berjalan'] ?? $totalSla }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
-                            SLA Berjalan
+                        <span class="text-xs sm:text-[13px] font-bold text-gray-800 leading-tight">
+                            Standar Waktu Layanan Berjalan
                         </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-blue-600 leading-snug truncate">
+                        <span class="text-[11px] sm:text-xs font-semibold text-blue-600 leading-snug mt-0.5">
                             Proses PIC
                         </span>
                     </div>
@@ -229,10 +229,10 @@
                         {{ $stats['sla_perhatian'] ?? 0 }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
-                            SLA Perhatian
+                        <span class="text-xs sm:text-[13px] font-bold text-gray-800 leading-tight">
+                            Standar Waktu Layanan Perhatian
                         </span>
-                        <span class="text-[11px] sm:text-xs font-bold text-amber-600 leading-snug truncate">
+                        <span class="text-[11px] sm:text-xs font-bold text-amber-600 leading-snug mt-0.5">
                             Hari 8-12
                         </span>
                     </div>
@@ -253,8 +253,8 @@
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
                         <div class="flex items-center gap-1.5">
-                            <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
-                                SLA Mendesak
+                            <span class="text-xs sm:text-[13px] font-bold text-gray-800 leading-tight">
+                                Standar Waktu Layanan Mendesak
                             </span>
                             @if (($stats['sla_mendesak'] ?? 0) > 0)
                                 <span class="relative flex h-2 w-2 shrink-0">
@@ -263,7 +263,7 @@
                                 </span>
                             @endif
                         </div>
-                        <span class="text-[11px] sm:text-xs font-bold text-rose-600 leading-snug truncate">
+                        <span class="text-[11px] sm:text-xs font-bold text-rose-600 leading-snug mt-0.5">
                             Hari 13-14
                         </span>
                     </div>
@@ -408,14 +408,14 @@
                 <div>
                     <div class="flex items-center gap-2.5">
                         <h2 class="text-base sm:text-lg font-bold text-gray-900 tracking-tight">
-                            Pemantauan SLA Layanan
+                            Pemantauan Standar Waktu Layanan
                         </h2>
                         <span class="inline-flex items-center justify-center px-2.5 py-0.5 text-xs font-bold rounded-full bg-gray-100 text-gray-700">
                             {{ $totalSla }}
                         </span>
                     </div>
                     <p class="text-xs text-gray-400 mt-1 font-normal">
-                        Layanan yang telah didisposisikan dan belum diselesaikan dalam SLA 14 hari kerja
+                        Layanan yang telah didisposisikan dan belum diselesaikan dalam standar waktu layanan 14 hari kerja
                     </p>
                 </div>
 
@@ -458,10 +458,10 @@
                                 JENIS LAYANAN
                             </th>
                             <th scope="col" class="py-3 px-6 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                DETAIL LAYANAN
+                                PEMOHON
                             </th>
                             <th scope="col" class="py-3 px-6 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                PEMOHON
+                                NAMA PEWASIAT
                             </th>
                             <th scope="col" class="py-3 px-6 text-[10px] font-bold uppercase tracking-wider text-gray-400">
                                 TANGGAL DISPOSISI
@@ -473,7 +473,7 @@
                                 PIC
                             </th>
                             <th scope="col" class="py-3 px-6 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                SLA
+                                STANDAR WAKTU LAYANAN
                             </th>
                             <th scope="col" class="py-3 px-6 text-[10px] font-bold uppercase tracking-wider text-gray-400 text-right">
                                 TINDAKAN
@@ -502,14 +502,14 @@
                                     @endif
                                 </td>
 
-                                <!-- Detail Layanan -->
-                                <td class="py-4 px-6 text-gray-700 whitespace-nowrap font-medium">
-                                    {{ $sla['detail_layanan'] }}
-                                </td>
-
                                 <!-- Pemohon -->
                                 <td class="py-4 px-6 text-gray-900 font-semibold whitespace-nowrap">
                                     {{ $sla['pemohon'] }}
+                                </td>
+
+                                <!-- Nama Pewasiat -->
+                                <td class="py-4 px-6 text-gray-800 font-medium whitespace-nowrap">
+                                    {{ $sla['nama_pewasiat'] ?? '-' }}
                                 </td>
 
                                 <!-- Tanggal Disposisi -->
@@ -517,22 +517,21 @@
                                     {{ $sla['tanggal_disposisi'] }}
                                 </td>
 
-                                <!-- Status Layanan Badge -->
+                                <!-- Status Layanan Badge (Tahap Kurator & Lama di Tahap) -->
                                 <td class="py-4 px-6 whitespace-nowrap">
                                     @php
-                                        $statusLayanan = $sla['status_layanan'] ?? 'Menunggu Telaah Berkas';
-                                        $badgeClass = match ($statusLayanan) {
-                                            'Proses Sidang & Berita Acara', 'Verifikasi Madya' => 'bg-purple-50 text-purple-700 border-purple-200/80',
-                                            'Verifikasi Lanjutan & Penjadwalan', 'Disetujui Pertama (Menunggu Disposisi)', 'Verifikasi Muda' => 'bg-blue-50 text-blue-700 border-blue-200/80',
-                                            'Perlu Revisi Pemohon' => 'bg-rose-50 text-rose-700 border-rose-200/80',
-                                            'Verifikasi PNBP' => 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+                                        $statusLayanan = $sla['status_layanan'] ?? 'Sampai Kurator Pertama';
+                                        $stageLevel = $sla['stage_level'] ?? 'pertama';
+                                        $badgeClass = match ($stageLevel) {
+                                            'madya' => 'bg-purple-50 text-purple-700 border-purple-200/80',
+                                            'muda' => 'bg-blue-50 text-blue-700 border-blue-200/80',
+                                            'revisi' => 'bg-rose-50 text-rose-700 border-rose-200/80',
                                             default => 'bg-amber-50 text-amber-700 border-amber-200/80',
                                         };
-                                        $dotClass = match ($statusLayanan) {
-                                            'Proses Sidang & Berita Acara', 'Verifikasi Madya' => 'bg-purple-500',
-                                            'Verifikasi Lanjutan & Penjadwalan', 'Disetujui Pertama (Menunggu Disposisi)', 'Verifikasi Muda' => 'bg-blue-500',
-                                            'Perlu Revisi Pemohon' => 'bg-rose-500',
-                                            'Verifikasi PNBP' => 'bg-emerald-500',
+                                        $dotClass = match ($stageLevel) {
+                                            'madya' => 'bg-purple-500',
+                                            'muda' => 'bg-blue-500',
+                                            'revisi' => 'bg-rose-500',
                                             default => 'bg-amber-500',
                                         };
                                     @endphp
@@ -540,6 +539,9 @@
                                         <span class="w-1.5 h-1.5 rounded-full {{ $dotClass }}"></span>
                                         <span>{{ $statusLayanan }}</span>
                                     </span>
+                                    <div class="text-[11px] font-medium text-gray-500 mt-1">
+                                        {{ $sla['stage_durasi'] ?? 'Baru masuk (< 1 menit)' }}
+                                    </div>
                                 </td>
 
                                 <!-- PIC Pills (Januar, Indra, etc.) -->
@@ -606,7 +608,7 @@
                         @empty
                             <tr>
                                 <td colspan="9" class="py-8 text-center text-gray-400">
-                                    Tidak ada data SLA aktif saat ini.
+                                    Tidak ada data standar waktu layanan aktif saat ini.
                                 </td>
                             </tr>
                         @endforelse
@@ -847,7 +849,7 @@
                 <div class="flex items-start justify-between pb-1">
                     <div>
                         <span class="text-[11px] font-bold tracking-widest text-[#c2410c] uppercase">
-                            TINDAK LANJUT SLA
+                            TINDAK LANJUT STANDAR WAKTU LAYANAN
                         </span>
                         <h3 class="text-xl sm:text-2xl font-black text-gray-900 tracking-tight mt-1">
                             Konfirmasi Penyelesaian Layanan
@@ -886,7 +888,7 @@
                             <div>
                                 <div class="bg-[#fae8e8] border border-[#f5d0d0] rounded-xl px-4 py-2 text-center min-w-[125px]">
                                     <span class="text-[9px] font-bold text-rose-800/80 uppercase tracking-wider block">
-                                        SLA BERJALAN
+                                        STANDAR WAKTU LAYANAN BERJALAN
                                     </span>
                                     <span class="text-sm font-extrabold text-rose-800 mt-0.5 block" 
                                           x-text="selectedItem ? selectedItem.sla_label : 'Hari ke-14'">
@@ -907,7 +909,7 @@
                             </div>
                             <template x-if="selectedItem && selectedItem.status_layanan">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-gray-100 text-gray-700 border border-gray-200"
-                                      x-text="selectedItem.status_layanan">
+                                      x-text="selectedItem.status_layanan + (selectedItem.stage_durasi ? ' · ' + selectedItem.stage_durasi : '')">
                                 </span>
                             </template>
                         </div>

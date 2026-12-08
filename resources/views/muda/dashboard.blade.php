@@ -142,7 +142,7 @@
                             <th scope="col" class="py-3 px-4">NAMA PEMOHON</th>
                             <th scope="col" class="py-3 px-4">TANGGAL MASUK</th>
                             <th scope="col" class="py-3 px-4">VERIFIKASI PERTAMA</th>
-                            <th scope="col" class="py-3 px-4">BATAS SLA</th>
+                            <th scope="col" class="py-3 px-4">BATAS STANDAR WAKTU LAYANAN</th>
                             <th scope="col" class="py-3 px-4 text-right">AKSI</th>
                         </tr>
                     </thead>
@@ -251,7 +251,7 @@
                             <th scope="col" class="py-3 px-3 w-12 text-center">NO.</th>
                             <th scope="col" class="py-3 px-4">NOMOR LAYANAN</th>
                             <th scope="col" class="py-3 px-4">NAMA PEMOHON</th>
-                            <th scope="col" class="py-3 px-4">BATAS SLA</th>
+                            <th scope="col" class="py-3 px-4">BATAS STANDAR WAKTU LAYANAN</th>
                             <th scope="col" class="py-3 px-4">JADWAL PEMOHON</th>
                             <th scope="col" class="py-3 px-4">NO. TELEPON</th>
                             <th scope="col" class="py-3 px-4 text-left">STATUS &amp; AKSI</th>
@@ -391,7 +391,7 @@
                             <th scope="col" class="py-3 px-4">NAMA PEMOHON</th>
                             <th scope="col" class="py-3 px-4">TANGGAL MASUK</th>
                             <th scope="col" class="py-3 px-4">JADWAL PEMBUKAAN</th>
-                            <th scope="col" class="py-3 px-4">SLA</th>
+                            <th scope="col" class="py-3 px-4">STANDAR WAKTU LAYANAN</th>
                             <th scope="col" class="py-3 px-4 text-right">DAFTAR HADIR</th>
                         </tr>
                     </thead>

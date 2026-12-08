@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Kasi;
 use App\Http\Controllers\Controller;
 use App\Models\Permohonan;
 use App\Services\AuditLogger;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -165,7 +167,7 @@ class KasiDashboardController extends Controller
         })->all();
 
         // 2. Pemantauan SLA Aktif (hanya layanan yang sudah didisposisikan / berjalan dan belum close case)
-        $permohonanSla = Permohonan::with(['user', 'pewasiat'])
+        $permohonanSla = Permohonan::with(['user', 'pewasiat', 'auditLogs'])
             ->whereNotIn('status', ['draft', 'selesai', 'ditolak'])
             ->where(function (Builder $query): void {
                 $query->whereNotNull('disposisi_pic')
@@ -178,6 +180,7 @@ class KasiDashboardController extends Controller
             $created = $item->created_at ?? now();
             $hariBerjalan = max(1, (int) $created->diffInDays(now()) + 1);
             $sisaHari = max(0, 14 - $hariBerjalan);
+            $stage = $this->resolveStageProgress($item);
 
             $level = 'normal';
             $statusLabel = 'NORMAL';
@@ -198,8 +201,11 @@ class KasiDashboardController extends Controller
                 'jenis_layanan' => $item->jenis_layanan === 'skhw' ? 'SKHW' : 'Wasiat',
                 'detail_layanan' => $item->jenis_layanan_label,
                 'pemohon' => $item->user?->name ?? 'Pemohon',
+                'nama_pewasiat' => $item->pewasiat?->nama_lengkap ?? '-',
                 'tanggal_disposisi' => $item->tanggal_disposisi?->translatedFormat('d M Y') ?? $item->created_at?->translatedFormat('d M Y') ?? now()->translatedFormat('d M Y'),
-                'status_layanan' => $item->status_label,
+                'status_layanan' => $stage['label'],
+                'stage_level' => $stage['level'],
+                'stage_durasi' => $stage['durasi'],
                 'pic' => $item->disposisi_pic ? explode(', ', $item->disposisi_pic) : ['Kurator Keperdataan Pertama'],
                 'sla_hari' => $hariBerjalan,
                 'sla_label' => "Hari ke-{$hariBerjalan}",
@@ -521,5 +527,124 @@ class KasiDashboardController extends Controller
 
         return redirect()->route('kasi.dashboard')
             ->with('success', "Konfirmasi tindak lanjut untuk {$permohonan->nomor_permohonan} berhasil disimpan.");
+    }
+
+    /**
+     * Resolve the current Kurator stage (Pertama / Muda / Madya) and how long the application has been there.
+     *
+     * @return array{label: string, level: string, durasi: string}
+     */
+    private function resolveStageProgress(Permohonan $item): array
+    {
+        $logs = $item->auditLogs;
+
+        if ($item->status === 'proses_madya') {
+            $reactivatedLog = $logs->firstWhere('action', 'aktifkan_kembali_madya');
+            $enteredMadyaLog = $reactivatedLog ?? $logs
+                ->sortBy('created_at')
+                ->first(fn ($log): bool => $log->action === 'jadwal_muda');
+            $enteredAt = $enteredMadyaLog?->created_at
+                ?? $item->updated_at
+                ?? $item->tanggal_diverifikasi
+                ?? $item->tanggal_disposisi
+                ?? $item->created_at
+                ?? now();
+
+            return [
+                'label' => 'Sampai Kurator Madya',
+                'level' => 'madya',
+                'durasi' => $this->formatStageDuration($enteredAt),
+            ];
+        }
+
+        if (in_array($item->status, ['disetujui_pertama', 'proses_muda'], true)) {
+            $enteredMudaLog = $logs
+                ->sortBy('created_at')
+                ->first(fn ($log): bool => in_array($log->action, [
+                    'verifikasi_pertama',
+                    'verifikasi_muda',
+                    'keputusan_jadwal_muda',
+                    'upload_persetujuan_jadwal_muda',
+                ], true));
+            $enteredAt = $item->tanggal_diverifikasi
+                ?? $enteredMudaLog?->created_at
+                ?? $item->updated_at
+                ?? $item->tanggal_disposisi
+                ?? $item->created_at
+                ?? now();
+
+            return [
+                'label' => 'Sampai Kurator Muda',
+                'level' => 'muda',
+                'durasi' => $this->formatStageDuration($enteredAt),
+            ];
+        }
+
+        if ($item->status === 'revisi') {
+            $revisiLog = $logs->first(fn ($log): bool => in_array($log->action, [
+                'verifikasi_madya',
+                'verifikasi_muda',
+                'verifikasi_pertama',
+            ], true));
+            $label = match ($revisiLog?->action) {
+                'verifikasi_madya' => 'Sampai Kurator Madya (Revisi)',
+                'verifikasi_muda' => 'Sampai Kurator Muda (Revisi)',
+                default => 'Sampai Kurator Pertama (Revisi)',
+            };
+            $enteredAt = $revisiLog?->created_at
+                ?? $item->tanggal_diverifikasi
+                ?? $item->updated_at
+                ?? $item->tanggal_disposisi
+                ?? $item->created_at
+                ?? now();
+
+            return [
+                'label' => $label,
+                'level' => 'revisi',
+                'durasi' => $this->formatStageDuration($enteredAt),
+            ];
+        }
+
+        $enteredAt = $item->tanggal_disposisi ?? $item->created_at ?? now();
+
+        return [
+            'label' => 'Sampai Kurator Pertama',
+            'level' => 'pertama',
+            'durasi' => $this->formatStageDuration($enteredAt),
+        ];
+    }
+
+    /**
+     * Format elapsed time spent in the current stage in Indonesian.
+     */
+    private function formatStageDuration(CarbonInterface $enteredAt): string
+    {
+        $start = Carbon::instance($enteredAt);
+        $now = now();
+
+        if ($start->greaterThan($now)) {
+            return 'Baru masuk (< 1 menit)';
+        }
+
+        $days = (int) floor($start->diffInDays($now));
+        if ($days >= 1) {
+            $remainingHours = (int) floor($start->copy()->addDays($days)->diffInHours($now));
+
+            return $remainingHours > 0
+                ? "Sudah {$days} hari {$remainingHours} jam"
+                : "Sudah {$days} hari";
+        }
+
+        $hours = (int) floor($start->diffInHours($now));
+        if ($hours >= 1) {
+            return "Sudah {$hours} jam";
+        }
+
+        $minutes = (int) floor($start->diffInMinutes($now));
+        if ($minutes >= 1) {
+            return "Sudah {$minutes} menit";
+        }
+
+        return 'Baru masuk (< 1 menit)';
     }
 }

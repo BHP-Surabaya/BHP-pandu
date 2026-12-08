@@ -100,7 +100,8 @@ class MadyaDashboardTest extends TestCase
         $response->assertSee('DASHBOARD MADYA');
         $response->assertSee('Layanan Wasiat Tertutup');
         $response->assertSee('Daftar Layanan');
-        $response->assertSee('SLA Layanan');
+        $response->assertSee('Standar Waktu Layanan');
+        $response->assertDontSee('SLA Layanan');
         $response->assertSee('Jadwal Pembukaan');
         $response->assertSee('JFKK MADYA');
         $response->assertSee('Kurator Keperdataan Madya');

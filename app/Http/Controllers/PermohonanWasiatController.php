@@ -286,6 +286,7 @@ class PermohonanWasiatController extends Controller
 
         abort_unless($permohonan->user_id === auth()->id(), 403);
 
+        $permohonan->load('voucher');
         $user = auth()->user();
 
         return view('permohonan.tahap3', compact('permohonan', 'user'));
@@ -303,6 +304,8 @@ class PermohonanWasiatController extends Controller
 
         abort_unless($permohonan->user_id === auth()->id(), 403);
 
+        $requiresBuktiBayar = empty($permohonan->voucher?->file_voucher);
+
         $request->validate([
             'nomor_voucher' => [
                 'nullable',
@@ -310,24 +313,39 @@ class PermohonanWasiatController extends Controller
                 'max:100',
                 Rule::unique('vouchers', 'nomor_voucher')->ignore($permohonan->voucher?->id),
             ],
-        ], [
+            'bukti_bayar' => $this->buktiBayarRules(required: $requiresBuktiBayar),
+        ], array_merge([
             'nomor_voucher.unique' => 'Nomor voucher ini sudah terdaftar pada permohonan lain. Silakan gunakan nomor voucher yang berbeda atau gunakan tombol acak dummy unik.',
-        ]);
+        ], $this->buktiBayarMessages()));
 
-        if ($request->filled('nomor_voucher')) {
+        $hasVoucherNumber = $request->filled('nomor_voucher');
+        $hasPaymentProof = $request->hasFile('bukti_bayar');
+
+        if ($hasVoucherNumber) {
             $permohonan->voucher()->updateOrCreate(
                 ['permohonan_id' => $permohonan->id],
                 [
-                    'nomor_voucher' => trim($request->nomor_voucher),
+                    'nomor_voucher' => trim((string) $request->nomor_voucher),
                     'nominal' => $permohonan->voucher?->nominal ?: Voucher::DEFAULT_TARIF_PNBP,
                     'status_pembayaran' => $permohonan->voucher?->status_pembayaran ?? 'belum_bayar',
                     'tanggal_input' => now(),
                 ]
             );
+            $permohonan->unsetRelation('voucher');
         }
 
+        if ($hasPaymentProof) {
+            $this->storeBuktiBayarForPermohonan($request, $permohonan);
+        }
+
+        $statusMessage = match (true) {
+            $hasVoucherNumber && $hasPaymentProof => 'Nomor voucher dan bukti pembayaran berhasil disimpan. Silakan periksa kembali seluruh data pengajuan pada Tahap 4 (Pratinjau Data).',
+            $hasPaymentProof => 'Bukti pembayaran berhasil disimpan. Silakan periksa kembali seluruh data pengajuan pada Tahap 4 (Pratinjau Data).',
+            default => 'Nomor voucher berhasil disimpan. Silakan periksa kembali seluruh data pengajuan pada Tahap 4 (Pratinjau Data).',
+        };
+
         return redirect()->route('permohonan.tahap4', $permohonan->id)
-            ->with('status', 'Nomor voucher berhasil disimpan. Silakan periksa kembali seluruh data pengajuan pada Tahap 4 (Pratinjau Data).');
+            ->with('status', $statusMessage);
     }
 
     /**
@@ -385,17 +403,53 @@ class PermohonanWasiatController extends Controller
         abort_unless($permohonan->user_id === auth()->id(), 403);
 
         $request->validate([
-            'bukti_bayar' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-        ], [
-            'bukti_bayar.required' => 'Foto atau berkas bukti bayar wajib dipilih.',
+            'bukti_bayar' => $this->buktiBayarRules(required: true),
+        ], $this->buktiBayarMessages());
+
+        $this->storeBuktiBayarForPermohonan($request, $permohonan);
+
+        return redirect()->route('permohonan.index')
+            ->with('status', "Foto bukti bayar untuk permohonan {$permohonan->nomor_permohonan} berhasil diunggah.");
+    }
+
+    /**
+     * Validation rules for uploading payment proof files.
+     *
+     * @return array<int, string>
+     */
+    private function buktiBayarRules(bool $required = false): array
+    {
+        return [
+            $required ? 'required' : 'nullable',
+            'file',
+            'mimes:jpg,jpeg,png,pdf',
+            'max:5120',
+        ];
+    }
+
+    /**
+     * Validation messages for uploading payment proof files.
+     *
+     * @return array<string, string>
+     */
+    private function buktiBayarMessages(): array
+    {
+        return [
+            'bukti_bayar.required' => 'Foto atau berkas bukti sudah bayar wajib diunggah.',
             'bukti_bayar.file' => 'Bukti bayar harus berupa file yang valid.',
             'bukti_bayar.mimes' => 'Format bukti bayar harus berupa foto (JPG, JPEG, PNG) atau PDF.',
             'bukti_bayar.max' => 'Ukuran file bukti bayar maksimal 5MB.',
-        ]);
+        ];
+    }
 
+    /**
+     * Store payment proof file on private disk, attach to voucher, and write audit log.
+     */
+    private function storeBuktiBayarForPermohonan(Request $request, Permohonan $permohonan): Voucher
+    {
         $filePath = $request->file('bukti_bayar')->store("vouchers/{$permohonan->id}", 'local');
 
-        $voucher = $permohonan->voucher;
+        $voucher = $permohonan->voucher()->first();
 
         if ($voucher) {
             if (! empty($voucher->file_voucher)) {
@@ -424,7 +478,6 @@ class PermohonanWasiatController extends Controller
             details: ['file_voucher' => $filePath, 'status_pembayaran' => $voucher->status_pembayaran]
         );
 
-        return redirect()->route('permohonan.index')
-            ->with('status', "Foto bukti bayar untuk permohonan {$permohonan->nomor_permohonan} berhasil diunggah.");
+        return $voucher;
     }
 }

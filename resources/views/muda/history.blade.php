@@ -86,7 +86,7 @@
                             <th scope="col" class="py-3 px-4">JENIS LAYANAN</th>
                             <th scope="col" class="py-3 px-4">TANGGAL MASUK</th>
                             <th scope="col" class="py-3 px-4">VERIFIKASI PERTAMA</th>
-                            <th scope="col" class="py-3 px-4">TANGGAL AKHIR SLA</th>
+                            <th scope="col" class="py-3 px-4">TANGGAL AKHIR STANDAR WAKTU LAYANAN</th>
                             <th scope="col" class="py-3 px-4">HASIL</th>
                             <th scope="col" class="py-3 px-4 text-right">AKSI</th>
                         </tr>
@@ -265,7 +265,7 @@
                         <span class="font-bold text-gray-800 mt-0.5 block" x-text="selectedHistory?.tanggal_verifikasi_pertama"></span>
                     </div>
                     <div>
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">Akhir SLA</span>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">Akhir Standar Waktu Layanan</span>
                         <span class="font-bold text-gray-800 mt-0.5 block" x-text="selectedHistory?.tanggal_akhir_sla"></span>
                     </div>
                 </div>

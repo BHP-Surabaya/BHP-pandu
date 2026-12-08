@@ -1,6 +1,6 @@
 <x-portal-layout>
     <x-slot:title>
-        Dashboard Layanan &amp; Atensi Keterlambatan SLA - Kepala Balai Harta Peninggalan Surabaya
+        Dashboard Layanan &amp; Atensi Keterlambatan Standar Waktu Layanan - Kepala Balai Harta Peninggalan Surabaya
     </x-slot:title>
 
     <div class="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-7" x-data="{
@@ -40,7 +40,7 @@
         <div class="pb-4 border-b border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0c2a55] tracking-tight">
-                    Dashboard Layanan &amp; Atensi SLA
+                    Dashboard Layanan &amp; Atensi Standar Waktu Layanan
                 </h1>
                 <p class="text-xs sm:text-sm text-gray-500 mt-1">
                     Portal Eksekutif Kepala Balai Harta Peninggalan (BHP) Surabaya.
@@ -221,15 +221,15 @@
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
                         <div class="flex items-center gap-1.5">
-                            <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
-                                SLA Terlambat
+                            <span class="text-xs sm:text-[13px] font-bold text-gray-800 leading-tight">
+                                Standar Waktu Layanan Terlambat
                             </span>
                             <span class="relative flex h-2 w-2 shrink-0">
                                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
                                 <span class="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
                             </span>
                         </div>
-                        <span class="text-[11px] sm:text-xs font-bold text-rose-600 leading-snug truncate">
+                        <span class="text-[11px] sm:text-xs font-bold text-rose-600 leading-snug mt-0.5">
                             &gt; 14 Hari (Atensi)
                         </span>
                     </div>
@@ -246,7 +246,7 @@
                 <div>
                     <div class="flex items-center gap-2.5">
                         <h2 class="text-base sm:text-lg font-bold text-gray-900 tracking-tight">
-                            Daftar Layanan Publik &amp; Pemantauan SLA
+                            Daftar Layanan Publik &amp; Pemantauan Standar Waktu Layanan
                         </h2>
                         <span class="inline-flex items-center justify-center px-2.5 py-0.5 text-xs font-bold rounded-full bg-blue-50 text-blue-700 border border-blue-200/60">
                             Standar 14 Hari Kerja
@@ -309,7 +309,7 @@
                                 WAKTU BERJALAN
                             </th>
                             <th scope="col" class="py-3 px-5 text-[10px] font-bold uppercase tracking-wider text-gray-400 text-center">
-                                STATUS SLA
+                                STATUS STANDAR WAKTU LAYANAN
                             </th>
                             <th scope="col" class="py-3 px-5 text-[10px] font-bold uppercase tracking-wider text-gray-400 text-center w-36">
                                 AKSI
@@ -369,7 +369,7 @@
                                         </span>
                                     @else
                                         <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                            Sesuai SLA
+                                            Sesuai Standar Waktu Layanan
                                         </span>
                                     @endif
                                 </td>
@@ -418,7 +418,7 @@
                     <div class="flex items-start justify-between pb-4 border-b border-gray-100">
                         <div>
                             <h3 class="text-lg sm:text-xl font-black text-[#0c2a55] tracking-tight">
-                                Ringkasan Layanan &amp; Atensi Keterlambatan SLA
+                                Ringkasan Layanan &amp; Atensi Keterlambatan Standar Waktu Layanan
                             </h3>
                             <p class="text-xs text-gray-500 mt-0.5">
                                 Balai Harta Peninggalan Surabaya &bull; <span class="font-bold text-gray-700" x-text="selectedItem?.nomor_layanan"></span>
@@ -459,11 +459,11 @@
                                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                                     </svg>
-                                    <span>Keterlambatan SLA (Batas Standar 14 Hari Kerja)</span>
+                                    <span>Keterlambatan Standar Waktu Layanan (Batas 14 Hari Kerja)</span>
                                 </div>
                                 <div class="grid grid-cols-3 gap-2 text-center py-2 bg-white/80 rounded-lg border border-rose-100">
                                     <div>
-                                        <span class="text-[10px] text-gray-500 block">Standar SLA</span>
+                                        <span class="text-[10px] text-gray-500 block">Standar Waktu Layanan</span>
                                         <span class="font-black text-gray-800 text-sm">14 Hari</span>
                                     </div>
                                     <div>

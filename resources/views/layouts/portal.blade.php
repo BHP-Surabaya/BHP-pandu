@@ -367,7 +367,9 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M14.25 18.75a2.25 2.25 0 01-4.5 0m9-3.75H5.25c1.25-1.2 2.25-2.55 2.25-6a4.5 4.5 0 119 0c0 3.45 1 4.8 2.25 6z" />
                             </svg>
                             <span>Notifikasi</span>
-                            @php($unreadNotificationsCount = Auth::user()?->unreadNotifications()->count() ?? 0)
+                            @php
+                                $unreadNotificationsCount = Auth::user()?->unreadNotifications()->count() ?? 0;
+                            @endphp
                             @if ($unreadNotificationsCount > 0)
                                 <span class="ms-auto inline-flex items-center justify-center rounded-full bg-rose-400 px-2 py-0.5 text-xs font-bold text-rose-950">{{ $unreadNotificationsCount }}</span>
                             @endif

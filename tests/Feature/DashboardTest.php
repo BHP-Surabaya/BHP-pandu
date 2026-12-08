@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\ActivityWarningNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -86,5 +87,27 @@ class DashboardTest extends TestCase
         $response->assertDontSee('Pembukaan Wasiat');
         $response->assertDontSee('Pendaftaran Wasiat');
         $response->assertDontSee(route('layanan.pengembangan', 'kepailitan'));
+    }
+
+    public function test_portal_layout_renders_sidebar_display_name_and_unread_notifications_badge(): void
+    {
+        $user = User::factory()->notaris()->create([
+            'name' => 'Sidebar Display Tester',
+        ]);
+
+        $user->notify(new ActivityWarningNotification(
+            activityLogId: 1,
+            message: 'Mohon tinjau aktivitas akun.',
+            senderName: 'Kasubbag Umum',
+            reason: 'Uji notifikasi',
+        ));
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertOk();
+        $response->assertSee('Sidebar Display Tester');
+        $response->assertSee('bg-rose-400 px-2 py-0.5 text-xs font-bold text-rose-950">1</span>', false);
+        $response->assertDontSee('<?php', false);
+        $response->assertDontSee('@php', false);
     }
 }

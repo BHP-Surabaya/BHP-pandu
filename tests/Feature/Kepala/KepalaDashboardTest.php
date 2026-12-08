@@ -67,7 +67,8 @@ class KepalaDashboardTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Dashboard Layanan');
-        $response->assertSee('Atensi SLA');
+        $response->assertSee('Atensi Standar Waktu Layanan');
+        $response->assertDontSee('Atensi SLA');
         $response->assertSee('Dr. H. Prasetyo Wibowo');
         $response->assertSee('Kepala BHP Surabaya');
         $response->assertSee('W15.AHU.BHP.04.04-9999');

@@ -166,10 +166,10 @@
                         {{ $statsHistory['sla_kuning'] ?? 1 }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
-                            SLA Perhatian
+                        <span class="text-xs sm:text-[13px] font-bold text-gray-800 leading-tight">
+                            Standar Waktu Layanan Perhatian
                         </span>
-                        <span class="text-[11px] sm:text-xs font-bold text-amber-600 leading-snug truncate">
+                        <span class="text-[11px] sm:text-xs font-bold text-amber-600 leading-snug mt-0.5">
                             Kuning (Hari 8-12)
                         </span>
                     </div>
@@ -189,8 +189,8 @@
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
                         <div class="flex items-center gap-1.5">
-                            <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
-                                SLA Mendesak
+                            <span class="text-xs sm:text-[13px] font-bold text-gray-800 leading-tight">
+                                Standar Waktu Layanan Mendesak
                             </span>
                             @if (($statsHistory['sla_merah'] ?? 2) > 0)
                                 <span class="relative flex h-2 w-2 shrink-0">
@@ -199,7 +199,7 @@
                                 </span>
                             @endif
                         </div>
-                        <span class="text-[11px] sm:text-xs font-bold text-rose-600 leading-snug truncate">
+                        <span class="text-[11px] sm:text-xs font-bold text-rose-600 leading-snug mt-0.5">
                             Merah (Hari 13-14)
                         </span>
                     </div>

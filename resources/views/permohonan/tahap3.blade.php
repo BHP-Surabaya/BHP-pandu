@@ -105,7 +105,101 @@
             </div>
         @endif
 
-        <form action="{{ route('permohonan.tahap3.store', $permohonan->id) }}" method="POST">
+        @if ($errors->any())
+            <div class="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
+                <div class="font-bold flex items-center gap-2 mb-1">
+                    <svg class="w-5 h-5 text-red-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>Terdapat kesalahan pada data Tahap 3:</span>
+                </div>
+                <ul class="list-disc list-inside text-xs space-y-1 ml-6">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        @php
+            $existingNomorVoucher = $permohonan->voucher?->nomor_voucher;
+            $displayNomorVoucher = ($existingNomorVoucher && ! str_starts_with($existingNomorVoucher, 'PENDING-'))
+                ? $existingNomorVoucher
+                : '';
+            $hasExistingBuktiBayar = ! empty($permohonan->voucher?->file_voucher);
+        @endphp
+
+        <form action="{{ route('permohonan.tahap3.store', $permohonan->id) }}"
+              method="POST"
+              enctype="multipart/form-data"
+              x-data="{
+                  hasExistingBuktiBayar: @js($hasExistingBuktiBayar),
+                  fileName: '',
+                  fileSize: '',
+                  previewUrl: null,
+                  clientError: '',
+                  handleProofChange(event) {
+                      this.clientError = '';
+                      if (this.previewUrl) {
+                          URL.revokeObjectURL(this.previewUrl);
+                          this.previewUrl = null;
+                      }
+
+                      const file = event.target.files[0];
+                      if (!file) {
+                          this.fileName = '';
+                          this.fileSize = '';
+                          return;
+                      }
+
+                      const ext = file.name.split('.').pop()?.toLowerCase() || '';
+                      const allowedExts = ['jpg', 'jpeg', 'png', 'pdf'];
+                      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
+                      if (!allowedExts.includes(ext) && !allowedTypes.includes(file.type)) {
+                          this.clientError = 'Format bukti bayar harus berupa JPG, JPEG, PNG, atau PDF.';
+                          event.target.value = '';
+                          this.fileName = '';
+                          this.fileSize = '';
+                          return;
+                      }
+
+                      if (file.size > 5 * 1024 * 1024) {
+                          this.clientError = 'Ukuran file bukti bayar maksimal 5 MB.';
+                          event.target.value = '';
+                          this.fileName = '';
+                          this.fileSize = '';
+                          return;
+                      }
+
+                      this.fileName = file.name;
+                      this.fileSize = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+
+                      if (['jpg', 'jpeg', 'png'].includes(ext) || file.type.startsWith('image/')) {
+                          this.previewUrl = URL.createObjectURL(file);
+                      }
+                  },
+                  clearSelection() {
+                      if (this.previewUrl) {
+                          URL.revokeObjectURL(this.previewUrl);
+                          this.previewUrl = null;
+                      }
+                      if (this.$refs.buktiInput) {
+                          this.$refs.buktiInput.value = '';
+                      }
+                      this.fileName = '';
+                      this.fileSize = '';
+                      this.clientError = '';
+                  },
+                  handleSubmit(event) {
+                      const hasSelectedFile = Boolean(this.fileName) || Boolean(this.$refs.buktiInput?.files?.length);
+                      if (!this.hasExistingBuktiBayar && !hasSelectedFile) {
+                          event.preventDefault();
+                          this.clientError = 'Bukti sudah bayar wajib diunggah (JPG, JPEG, PNG, atau PDF) sebelum melanjutkan ke Tahap 4.';
+                          this.$refs.card_bukti_bayar?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      }
+                  }
+              }"
+              @submit="handleSubmit($event)">
             @csrf
 
             <!-- Card Utama: Panduan Pemesanan di SIMPADHU AHU -->
@@ -160,127 +254,122 @@
                                 <!-- Box Pilihan Layanan AHU -->
                                 <div class="bg-amber-50/70 border border-amber-200/90 rounded-xl p-4 sm:p-5 space-y-3 text-xs sm:text-sm text-gray-800">
                                     <div class="flex items-center gap-2 text-amber-900 font-bold text-xs uppercase tracking-wider">
-                                        <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
                                         </svg>
                                         <span>Pilihan Yang Harus Dipilih di Portal AHU</span>
                                     </div>
 
                                     <div class="space-y-2.5 pt-1">
-                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 p-2.5 rounded-lg bg-white border border-amber-200/60 shadow-2xs">
-                                            <div class="flex items-center gap-2">
-                                                <span class="w-5 h-5 rounded-md bg-blue-100 text-[#0b2e66] font-bold text-[10px] flex items-center justify-center">A</span>
-                                                <span class="font-bold text-gray-700">Pelayanan Jasa Hukum:</span>
+                                        <div class="grid grid-cols-1 sm:grid-cols-[290px_minmax(0,1fr)] items-start sm:items-center gap-2 sm:gap-4 p-3 rounded-lg bg-white border border-amber-200/60 shadow-2xs">
+                                            <div class="flex items-center gap-2.5">
+                                                <span class="w-5 h-5 rounded-md bg-blue-100 text-[#0b2e66] font-bold text-[10px] flex items-center justify-center shrink-0">A</span>
+                                                <span class="font-semibold text-gray-700">Pelayanan Jasa Hukum</span>
                                             </div>
-                                            <span class="inline-flex items-center gap-1.5 font-bold text-[#0b2e66] text-xs">
-                                                Balai Harta Peninggalan &bull; Pewarisan
+                                            <div class="flex flex-wrap items-center gap-2 pl-7 sm:pl-0 text-xs">
+                                                <span class="font-bold text-[#0b2e66]">Balai Harta Peninggalan &bull; Pewarisan</span>
                                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">Sudah Otomatis Terpilih</span>
-                                            </span>
+                                            </div>
                                         </div>
 
-                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 p-2.5 rounded-lg bg-white border border-amber-300 shadow-2xs">
-                                            <div class="flex items-center gap-2">
-                                                <span class="w-5 h-5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10px] flex items-center justify-center">B</span>
-                                                <span class="font-bold text-gray-700">Kolom "Kantor BHP":</span>
+                                        <div class="grid grid-cols-1 sm:grid-cols-[290px_minmax(0,1fr)] items-start sm:items-center gap-2 sm:gap-4 p-3 rounded-lg bg-white border border-amber-300 shadow-2xs">
+                                            <div class="flex items-center gap-2.5">
+                                                <span class="w-5 h-5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10px] flex items-center justify-center shrink-0">B</span>
+                                                <span class="font-semibold text-gray-700">Kolom "Kantor BHP"</span>
                                             </div>
-                                            <span class="inline-flex items-center gap-1.5 font-extrabold text-[#0b2e66] text-xs">
-                                                Pilih &rarr; <span class="px-2.5 py-1 rounded-md bg-blue-50 border border-blue-200 text-[#1d68d8]">BHP SURABAYA</span>
-                                            </span>
+                                            <div class="flex flex-wrap items-center gap-2 pl-7 sm:pl-0 text-xs">
+                                                <span class="text-slate-500 font-semibold">Pilih &rarr;</span>
+                                                <span class="px-2.5 py-1 rounded-md bg-blue-50 border border-blue-200 font-extrabold text-[#1d68d8]">BHP SURABAYA</span>
+                                            </div>
                                         </div>
 
-                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 p-2.5 rounded-lg bg-white border border-amber-300 shadow-2xs">
-                                            <div class="flex items-center gap-2">
-                                                <span class="w-5 h-5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10px] flex items-center justify-center">C</span>
-                                                <span class="font-bold text-gray-700">Kolom "Jenis Layanan / Sub-Transaksi":</span>
+                                        <div class="grid grid-cols-1 sm:grid-cols-[290px_minmax(0,1fr)] items-start sm:items-center gap-2 sm:gap-4 p-3 rounded-lg bg-white border border-amber-300 shadow-2xs">
+                                            <div class="flex items-center gap-2.5">
+                                                <span class="w-5 h-5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10px] flex items-center justify-center shrink-0">C</span>
+                                                <span class="font-semibold text-gray-700">Kolom "Jenis Layanan / Sub-Transaksi"</span>
                                             </div>
-                                            <span class="inline-flex items-center gap-1.5 font-extrabold text-[#0b2e66] text-xs">
-                                                Pilih &rarr; <span class="px-2.5 py-1 rounded-md bg-blue-50 border border-blue-200 text-[#1d68d8]">Pembukaan Wasiat Tertutup/Rahasia</span>
-                                            </span>
+                                            <div class="flex flex-wrap items-center gap-2 pl-7 sm:pl-0 text-xs">
+                                                <span class="text-slate-500 font-semibold">Pilih &rarr;</span>
+                                                <span class="px-2.5 py-1 rounded-md bg-blue-50 border border-blue-200 font-extrabold text-[#1d68d8]">Pembukaan Wasiat Tertutup/Rahasia</span>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
 
+                                @php
+                                    $ahuApplicantFields = [
+                                        [
+                                            'key' => 'name',
+                                            'label' => 'Nama Pemohon',
+                                            'display' => $user->name,
+                                            'copy' => $user->name,
+                                            'mono' => false,
+                                            'title' => 'Salin Nama',
+                                        ],
+                                        [
+                                            'key' => 'nik',
+                                            'label' => 'NIK / NPWP 16 Digit',
+                                            'display' => $user->nik ?? '3171XXXXXXXXXXXX',
+                                            'copy' => $user->nik ?? '',
+                                            'mono' => true,
+                                            'title' => 'Salin NIK',
+                                        ],
+                                        [
+                                            'key' => 'email',
+                                            'label' => 'Email Pemohon',
+                                            'display' => $user->email,
+                                            'copy' => $user->email,
+                                            'mono' => false,
+                                            'title' => 'Salin Email',
+                                        ],
+                                        [
+                                            'key' => 'phone',
+                                            'label' => 'Nomor HP',
+                                            'display' => $user->phone ?? '0812XXXXXXXX',
+                                            'copy' => $user->phone ?? '',
+                                            'mono' => true,
+                                            'title' => 'Salin No HP',
+                                        ],
+                                    ];
+                                @endphp
+
                                 <!-- Box Detail Formulir Data Pemohon -->
                                 <div class="bg-gray-50/70 border border-gray-200/90 rounded-xl p-5 space-y-3 text-xs sm:text-sm text-gray-800" x-data="{ copied: '' }">
-                                    <div class="flex items-center justify-between pb-2 border-b border-gray-200/80">
+                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-200/80">
                                         <div>
                                             <span class="font-bold text-gray-800 text-sm">Data Pemohon untuk Formulir AHU</span>
                                             <p class="text-[11px] text-slate-500 mt-0.5">Gunakan tombol salin untuk mempermudah pengisian di portal SIMPADHU</p>
                                         </div>
-                                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#facc15] text-[#1e1b4b] shadow-xs shrink-0">
+                                        <span class="self-start sm:self-auto px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#facc15] text-[#1e1b4b] shadow-xs shrink-0">
                                             DATA AKUN ANDA
                                         </span>
                                     </div>
 
-                                    <div class="space-y-2 pt-1">
-                                        <div class="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-white transition">
-                                            <span class="text-gray-600 font-medium">Nama Pemohon:</span>
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-bold text-gray-900">{{ $user->name }}</span>
-                                                <button type="button" 
-                                                        @click="navigator.clipboard.writeText('{{ $user->name }}'); copied = 'name'; setTimeout(() => copied = '', 2000)"
-                                                        class="p-1 rounded hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition" 
-                                                        title="Salin Nama">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
-                                                    </svg>
-                                                </button>
+                                    <div class="divide-y divide-gray-200/60">
+                                        @foreach ($ahuApplicantFields as $field)
+                                            <div class="grid grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)] items-start sm:items-center gap-1 sm:gap-4 px-2.5 py-2.5 rounded-lg hover:bg-white transition">
+                                                <span class="text-gray-600 font-medium">{{ $field['label'] }}</span>
+                                                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                                    <span class="font-bold text-gray-900 break-all {{ $field['mono'] ? 'font-mono' : '' }}">{{ $field['display'] }}</span>
+                                                    <button type="button"
+                                                            @click="navigator.clipboard.writeText(@js($field['copy'])); copied = @js($field['key']); setTimeout(() => { if (copied === @js($field['key'])) copied = ''; }, 2000)"
+                                                            class="inline-flex items-center gap-1 px-1.5 py-1 rounded-md hover:bg-slate-200/80 text-slate-500 hover:text-slate-800 transition cursor-pointer shrink-0"
+                                                            title="{{ $field['title'] }}">
+                                                        <svg x-show="copied !== @js($field['key'])" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+                                                        </svg>
+                                                        <span x-show="copied === @js($field['key'])" x-cloak class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                                                            Tersalin
+                                                        </span>
+                                                    </button>
+                                                </div>
                                             </div>
-                                        </div>
+                                        @endforeach
 
-                                        <div class="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-white transition">
-                                            <span class="text-gray-600 font-medium">NIK / NPWP 16 Digit:</span>
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-bold text-gray-900 font-mono">{{ $user->nik ?? '3171XXXXXXXXXXXX' }}</span>
-                                                <button type="button" 
-                                                        @click="navigator.clipboard.writeText('{{ $user->nik ?? '' }}'); copied = 'nik'; setTimeout(() => copied = '', 2000)"
-                                                        class="p-1 rounded hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition" 
-                                                        title="Salin NIK">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
-                                                    </svg>
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <div class="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-white transition">
-                                            <span class="text-gray-600 font-medium">Email Pemohon:</span>
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-bold text-gray-900">{{ $user->email }}</span>
-                                                <button type="button" 
-                                                        @click="navigator.clipboard.writeText('{{ $user->email }}'); copied = 'email'; setTimeout(() => copied = '', 2000)"
-                                                        class="p-1 rounded hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition" 
-                                                        title="Salin Email">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
-                                                    </svg>
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <div class="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-white transition">
-                                            <span class="text-gray-600 font-medium">Nomor HP:</span>
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-bold text-gray-900 font-mono">{{ $user->phone ?? '0812XXXXXXXX' }}</span>
-                                                <button type="button" 
-                                                        @click="navigator.clipboard.writeText('{{ $user->phone ?? '' }}'); copied = 'phone'; setTimeout(() => copied = '', 2000)"
-                                                        class="p-1 rounded hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition" 
-                                                        title="Salin No HP">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
-                                                    </svg>
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <div class="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-white transition">
-                                            <span class="text-gray-600 font-medium">Jumlah Pembelian:</span>
+                                        <div class="grid grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)] items-start sm:items-center gap-1 sm:gap-4 px-2.5 py-2.5 rounded-lg hover:bg-white transition">
+                                            <span class="text-gray-600 font-medium">Jumlah Pembelian</span>
                                             <span class="font-bold text-gray-900">1</span>
                                         </div>
-                                    </div>
-
-                                    <div x-show="copied" x-transition class="text-right">
-                                        <span class="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">Tersalin ke clipboard!</span>
                                     </div>
                                 </div>
                             </div>
@@ -328,7 +417,7 @@
 
                                 <div class="bg-blue-50/70 border border-blue-200/90 rounded-2xl p-5 space-y-3"
                                      x-data="{ 
-                                         voucherVal: '{{ old('nomor_voucher', $permohonan->voucher?->nomor_voucher) }}',
+                                         voucherVal: @js(old('nomor_voucher', $displayNomorVoucher)),
                                          setDummy(val) {
                                              this.voucherVal = val;
                                          },
@@ -361,7 +450,7 @@
                                                name="nomor_voucher" 
                                                id="nomor_voucher" 
                                                x-model="voucherVal"
-                                               value="{{ old('nomor_voucher', $permohonan->voucher?->nomor_voucher) }}"
+                                               value="{{ old('nomor_voucher', $displayNomorVoucher) }}"
                                                placeholder="Contoh: AHU-001008002-XXXXXXXX atau Kode Billing" 
                                                class="w-full pl-11 pr-4 py-3 bg-white border border-blue-200 rounded-xl text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1d68d8] focus:border-transparent transition shadow-xs uppercase tracking-wide" />
                                     </div>
@@ -388,6 +477,99 @@
                                     @error('nomor_voucher')
                                         <p class="text-xs text-rose-600 font-bold mt-1">{{ $message }}</p>
                                     @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Langkah 7: Unggah Bukti Sudah Bayar -->
+                        <div class="flex items-start gap-3 pt-2" x-ref="card_bukti_bayar">
+                            <div class="w-6 h-6 rounded-full bg-[#0b2e66] text-white font-bold text-xs flex items-center justify-center flex-shrink-0 mt-0.5 shadow-xs">
+                                7
+                            </div>
+                            <div class="space-y-3 flex-1">
+                                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                                    <p class="text-sm text-gray-900 font-bold leading-relaxed">
+                                        Unggah Bukti Sudah Bayar
+                                    </p>
+                                    <span class="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">Wajib</span>
+                                </div>
+
+                                <div class="bg-emerald-50/50 border rounded-2xl p-5 space-y-3 transition"
+                                     :class="(clientError || {{ $errors->has('bukti_bayar') ? 'true' : 'false' }}) ? 'border-rose-400 ring-1 ring-rose-300' : 'border-emerald-200/80'">
+                                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                        <label for="bukti_bayar" class="block text-xs sm:text-sm font-extrabold text-[#071d40]">
+                                            Foto / Dokumen Bukti Pembayaran PNBP <span class="text-rose-500">*</span>
+                                        </label>
+
+                                        @if ($hasExistingBuktiBayar)
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                                                    Sudah Diunggah
+                                                </span>
+                                                <a href="{{ route('secure.voucher.show', $permohonan->voucher->id) }}"
+                                                   target="_blank"
+                                                   class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 transition">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                    </svg>
+                                                    <span>Lihat Bukti Saat Ini</span>
+                                                </a>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    <input id="bukti_bayar"
+                                           x-ref="buktiInput"
+                                           name="bukti_bayar"
+                                           type="file"
+                                           accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                                           @change="handleProofChange($event)"
+                                           class="hidden" />
+
+                                    <label for="bukti_bayar"
+                                           class="flex flex-col items-center justify-center px-4 py-6 border-2 border-dashed border-emerald-300 hover:border-[#0066cc] bg-white/80 hover:bg-blue-50/40 rounded-xl cursor-pointer transition text-center">
+                                        <template x-if="previewUrl">
+                                            <img :src="previewUrl" alt="Pratinjau Bukti Pembayaran" class="max-h-44 rounded-lg border border-gray-200 mb-2.5 object-contain shadow-2xs" />
+                                        </template>
+                                        <template x-if="!previewUrl">
+                                            <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mb-2">
+                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                                                </svg>
+                                            </div>
+                                        </template>
+
+                                        <span x-show="!fileName" class="text-xs font-semibold text-gray-700">
+                                            {{ $hasExistingBuktiBayar ? 'Klik untuk mengganti file bukti bayar' : 'Klik untuk memilih foto / dokumen bukti bayar' }}
+                                        </span>
+                                        <span x-show="fileName" class="text-xs font-bold text-[#0066cc] break-all">
+                                            <span x-text="fileName"></span>
+                                            <span class="text-slate-500 font-medium" x-text="'(' + fileSize + ')'"></span>
+                                        </span>
+                                        <span class="text-[11px] text-slate-500 mt-1">
+                                            Format JPG, JPEG, PNG, atau PDF (Maks. 5 MB)
+                                        </span>
+                                    </label>
+
+                                    <div x-show="fileName" x-cloak class="flex justify-end">
+                                        <button type="button"
+                                                @click="clearSelection()"
+                                                class="text-xs font-semibold text-rose-600 hover:text-rose-800 underline cursor-pointer">
+                                            Batalkan pilihan file
+                                        </button>
+                                    </div>
+
+                                    <p x-show="clientError" x-cloak x-text="clientError" class="text-xs text-rose-600 font-bold"></p>
+
+                                    @error('bukti_bayar')
+                                        <p class="text-xs text-rose-600 font-bold mt-1">{{ $message }}</p>
+                                    @enderror
+
+                                    <p class="text-[11px] text-slate-600 leading-relaxed">
+                                        Wajib mengunggah foto, struk, atau tangkapan layar bukti sudah bayar dalam format JPG, JPEG, PNG, atau PDF (maks. 5 MB) sebelum menekan tombol <strong>Simpan &amp; Lanjut ke Tahap 4</strong>.
+                                    </p>
                                 </div>
                             </div>
                         </div>
