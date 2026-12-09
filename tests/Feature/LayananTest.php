@@ -54,7 +54,13 @@ class LayananTest extends TestCase
         $response = $this->actingAs($user)->get(route('layanan.pengembangan', 'pendaftaran-wasiat'));
 
         $response->assertStatus(200);
-        $response->assertSee('Pendaftaran Wasiat');
+        $response->assertSee('Pendaftaran Wasiat Tercatat');
+        $response->assertSee('Jenis layanan');
+        $response->assertSee('Data Pewasiat dan Wasiat');
+        $response->assertSee('Unggah dokumen persyaratan');
+        $response->assertSee('Petunjuk pemesanan voucher');
+        $response->assertSee('Periksa kembali data layanan');
+        $response->assertSee('Pengiriman dan penyimpanan pengajuan Pendaftaran Wasiat Tercatat belum tersedia pada backend portal.');
     }
 
     public function test_perorangan_cannot_access_pendaftaran_wasiat_page(): void
