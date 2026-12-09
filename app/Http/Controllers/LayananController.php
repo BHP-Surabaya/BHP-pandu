@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class LayananController extends Controller
@@ -140,14 +142,24 @@ class LayananController extends Controller
     /**
      * Tampilkan halaman status tahap pengembangan layanan.
      */
-    public function show(string $slug): View|RedirectResponse
+    public function show(Request $request, string $slug): View|RedirectResponse
     {
-        if ($slug === 'pendaftaran-wasiat' && ! auth()->user()?->canAccessNotarisServices()) {
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        if ($slug === 'pendaftaran-wasiat' && ! $user->canAccessNotarisServices()) {
             return redirect()->route('dashboard')
                 ->with('error', 'Layanan Pendaftaran Wasiat hanya dapat diakses oleh akun Notaris yang telah terverifikasi.');
         }
 
-        if ($slug === 'kepailitan' && ! auth()->user()?->canAccessPengacaraServices()) {
+        if ($slug === 'pendaftaran-wasiat') {
+            return view('layanan.pendaftaran-wasiat');
+        }
+
+        if ($slug === 'kepailitan' && ! $user->canAccessPengacaraServices()) {
             return redirect()->route('dashboard')
                 ->with('error', 'Layanan Kepailitan hanya dapat diakses oleh akun Pengacara yang telah terverifikasi.');
         }
