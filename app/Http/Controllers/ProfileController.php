@@ -71,40 +71,29 @@ class ProfileController extends Controller
         }
 
         if ($request->hasFile('sk_notaris')) {
-            if ($request->user()->sk_notaris) {
-                Storage::disk('public')->delete($request->user()->sk_notaris);
-            }
-            $validated['sk_notaris'] = $request->file('sk_notaris')->store('sk_notaris', 'public');
+            $this->deleteUserPrivateDocument($request->user()->sk_notaris);
+            $validated['sk_notaris'] = $request->file('sk_notaris')->store('sk_notaris', 'local');
         }
 
         if ($request->hasFile('ba_sumpah_notaris')) {
-            if ($request->user()->berita_acara_sumpah) {
-                Storage::disk('local')->delete($request->user()->berita_acara_sumpah);
-                Storage::disk('public')->delete($request->user()->berita_acara_sumpah);
-            }
+            $this->deleteUserPrivateDocument($request->user()->berita_acara_sumpah);
             $validated['berita_acara_sumpah'] = $request->file('ba_sumpah_notaris')->store('berita_acara_sumpah', 'local');
             unset($validated['ba_sumpah_notaris']);
         }
 
         if ($request->hasFile('sk_ppat')) {
-            if ($request->user()->sk_ppat) {
-                Storage::disk('public')->delete($request->user()->sk_ppat);
-            }
-            $validated['sk_ppat'] = $request->file('sk_ppat')->store('sk_ppat', 'public');
+            $this->deleteUserPrivateDocument($request->user()->sk_ppat);
+            $validated['sk_ppat'] = $request->file('sk_ppat')->store('sk_ppat', 'local');
         }
 
         if ($request->hasFile('berita_acara_sumpah')) {
-            if ($request->user()->berita_acara_sumpah) {
-                Storage::disk('public')->delete($request->user()->berita_acara_sumpah);
-            }
-            $validated['berita_acara_sumpah'] = $request->file('berita_acara_sumpah')->store('berita_acara_sumpah', 'public');
+            $this->deleteUserPrivateDocument($request->user()->berita_acara_sumpah);
+            $validated['berita_acara_sumpah'] = $request->file('berita_acara_sumpah')->store('berita_acara_sumpah', 'local');
         }
 
         if ($request->hasFile('id_card_pengacara')) {
-            if ($request->user()->id_card_pengacara) {
-                Storage::disk('public')->delete($request->user()->id_card_pengacara);
-            }
-            $validated['id_card_pengacara'] = $request->file('id_card_pengacara')->store('id_card_pengacara', 'public');
+            $this->deleteUserPrivateDocument($request->user()->id_card_pengacara);
+            $validated['id_card_pengacara'] = $request->file('id_card_pengacara')->store('id_card_pengacara', 'local');
         }
 
         $request->user()->fill($validated);
@@ -129,6 +118,14 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        if ($user->foto_profil) {
+            Storage::disk('public')->delete($user->foto_profil);
+        }
+
+        foreach ([$user->sk_notaris, $user->sk_ppat, $user->berita_acara_sumpah, $user->id_card_pengacara] as $docPath) {
+            $this->deleteUserPrivateDocument($docPath);
+        }
+
         Auth::logout();
 
         $user->delete();
@@ -137,5 +134,18 @@ class ProfileController extends Controller
         $request->session()->regenerateToken();
 
         return Redirect::to('/');
+    }
+
+    /**
+     * Remove a user verification document from both private and legacy public disks.
+     */
+    private function deleteUserPrivateDocument(?string $path): void
+    {
+        if (! $path) {
+            return;
+        }
+
+        Storage::disk('local')->delete($path);
+        Storage::disk('public')->delete($path);
     }
 }

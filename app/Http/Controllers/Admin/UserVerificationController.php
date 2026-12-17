@@ -48,22 +48,31 @@ class UserVerificationController extends Controller
 
         // Apply search filter
         if (! empty($search)) {
-            $nikUserIds = [];
-            if (preg_match('/^[0-9]+$/', $search)) {
-                $nikUserIds = User::all()
-                    ->filter(fn (User $u) => str_contains((string) $u->nik, $search))
-                    ->pluck('id')
-                    ->all();
+            $exactNikHash = preg_match('/^[0-9]{16}$/', $search) ? User::hashNik($search) : null;
+            $partialNikUserIds = [];
+            if ($exactNikHash === null && preg_match('/^[0-9]{3,15}$/', $search)) {
+                User::query()
+                    ->select(['id', 'nik'])
+                    ->whereNotNull('nik')
+                    ->chunkById(200, function ($chunk) use ($search, &$partialNikUserIds) {
+                        foreach ($chunk as $u) {
+                            if (str_contains((string) $u->nik, $search)) {
+                                $partialNikUserIds[] = $u->id;
+                            }
+                        }
+                    });
             }
 
-            $query->where(function ($q) use ($search, $nikUserIds) {
+            $query->where(function ($q) use ($search, $exactNikHash, $partialNikUserIds) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
                     ->orWhere('phone', 'like', "%{$search}%")
                     ->orWhere('pekerjaan', 'like', "%{$search}%");
 
-                if (! empty($nikUserIds)) {
-                    $q->orWhereIn('id', $nikUserIds);
+                if ($exactNikHash !== null) {
+                    $q->orWhere('nik_hash', $exactNikHash);
+                } elseif (! empty($partialNikUserIds)) {
+                    $q->orWhereIn('id', $partialNikUserIds);
                 }
             });
         }

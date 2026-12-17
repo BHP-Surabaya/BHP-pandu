@@ -121,6 +121,13 @@ class SecureDocumentController extends Controller
             abort(404, 'Berkas fisik tidak ditemukan untuk pengguna ini.');
         }
 
+        AuditLogger::log(
+            action: 'view_user_dokumen',
+            description: "Pengguna {$currentUser->name} ({$currentUser->role}) melihat dokumen legalitas ({$type}) milik {$targetUser->name}.",
+            resource: $targetUser,
+            details: ['target_user_id' => $targetUser->id, 'document_type' => $type]
+        );
+
         return $this->streamFile($filePath, false);
     }
 
@@ -146,7 +153,8 @@ class SecureDocumentController extends Controller
         if (strtolower(pathinfo($filePath, PATHINFO_EXTENSION)) === 'pdf' && $mimeType === 'application/octet-stream') {
             $mimeType = 'application/pdf';
         }
-        $fileName = basename($filePath);
+        $rawFileName = basename($filePath);
+        $fileName = preg_replace('/[^A-Za-z0-9._-]/', '_', $rawFileName) ?: 'document.pdf';
 
         $headers = [
             'Content-Type' => $mimeType,

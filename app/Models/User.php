@@ -36,11 +36,58 @@ use Illuminate\Notifications\Notifiable;
     'password',
     'role',
 ])]
-#[Hidden(['password', 'remember_token', 'google2fa_secret'])]
+#[Hidden(['password', 'remember_token', 'google2fa_secret', 'nik_hash'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * Compute deterministic HMAC-SHA256 blind index for an exact 16-digit NIK lookup.
+     */
+    public static function hashNik(?string $nik): ?string
+    {
+        $clean = trim((string) $nik);
+        if ($clean === '') {
+            return null;
+        }
+
+        return hash_hmac('sha256', $clean, (string) config('app.key', ''));
+    }
+
+    /**
+     * Find a user by exact NIK using the indexed blind hash, with safe legacy fallback if needed.
+     */
+    public static function findByNik(string $nik): ?self
+    {
+        $hash = self::hashNik($nik);
+        if ($hash === null) {
+            return null;
+        }
+
+        $matched = self::query()->where('nik_hash', $hash)->first();
+        if ($matched) {
+            return $matched;
+        }
+
+        // Legacy fallback only for rows where nik_hash has not yet been populated (bounded to avoid full-table DoS)
+        return self::query()
+            ->whereNull('nik_hash')
+            ->whereNotNull('nik')
+            ->limit(200)
+            ->get()
+            ->first(fn (self $u): bool => (string) $u->nik === $nik);
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $user): void {
+            if ($user->isDirty('nik') || ($user->nik_hash === null && $user->getRawOriginal('nik') !== null)) {
+                $plainNik = $user->nik;
+                $user->nik_hash = $plainNik !== null && $plainNik !== '' ? self::hashNik($plainNik) : null;
+            }
+        });
+    }
 
     /**
      * Check if the user is a Master Admin.

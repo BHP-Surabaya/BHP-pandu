@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -210,7 +211,7 @@ class MadyaDashboardController extends Controller
             'saksi_2' => $existingBa['saksi_2'] ?? 'Rina Wulandari, S.H.',
         ];
 
-        $registeredEmail = config('services.madya.approval_email') ?? env('MADYA_APPROVAL_EMAIL', 'yaffed@gmail.com');
+        $registeredEmail = (string) config('services.madya.approval_email', 'yaffed@gmail.com');
         $maskedEmail = $this->maskEmail($registeredEmail);
 
         return view('madya.buat-ba', compact('permohonan', 'baForm', 'registeredEmail', 'maskedEmail'));
@@ -222,8 +223,21 @@ class MadyaDashboardController extends Controller
     public function requestKodePersetujuan(Request $request, string|int $id): JsonResponse
     {
         $permohonan = Permohonan::with(['user'])->findOrFail($id);
+        $requestThrottleKey = "madya_otp_request:{$permohonan->id}|{$request->ip()}";
+
+        if (RateLimiter::tooManyAttempts($requestThrottleKey, 5)) {
+            $seconds = RateLimiter::availableIn($requestThrottleKey);
+
+            return response()->json([
+                'success' => false,
+                'error' => "Terlalu banyak permintaan kode OTP. Silakan coba lagi dalam {$seconds} detik.",
+            ], 429);
+        }
+
+        RateLimiter::hit($requestThrottleKey, 60);
+
         $code = (string) random_int(100000, 999999);
-        $recipientEmail = config('services.madya.approval_email') ?? env('MADYA_APPROVAL_EMAIL', 'yaffed@gmail.com');
+        $recipientEmail = (string) config('services.madya.approval_email', 'yaffed@gmail.com');
 
         $ttlSeconds = 600; // 10 menit
         Cache::put("madya_otp_{$permohonan->id}", [
@@ -243,19 +257,24 @@ class MadyaDashboardController extends Controller
                 namaPemohon: $permohonan->user?->name ?? 'Pemohon',
                 expiresMinutes: 10,
             ));
-            $deliveryMode = config('mail.default') === 'log' ? 'simulasi' : 'email';
+            $deliveryMode = in_array(config('mail.default'), ['log', 'array'], true) ? 'simulasi' : 'email';
         } catch (\Throwable $e) {
             Log::warning("Gagal mengirim email OTP Kurator Madya: {$e->getMessage()}");
         }
 
-        return response()->json([
+        $payload = [
             'success' => true,
-            'sent_to' => $recipientEmail,
             'masked_email' => $this->maskEmail($recipientEmail),
             'expires_in_seconds' => $ttlSeconds,
             'delivery_mode' => $deliveryMode,
-            'preview_code' => $code,
-        ]);
+        ];
+
+        if (app()->environment(['local', 'testing']) && (bool) config('app.debug', false)) {
+            $payload['sent_to'] = $recipientEmail;
+            $payload['preview_code'] = $code;
+        }
+
+        return response()->json($payload);
     }
 
     /**
@@ -264,8 +283,18 @@ class MadyaDashboardController extends Controller
     public function verifikasiKodePersetujuan(Request $request, string|int $id): JsonResponse
     {
         $request->validate([
-            'code' => ['required', 'string'],
+            'code' => ['required', 'string', 'regex:/^\d{6}$/'],
         ]);
+
+        $verifyThrottleKey = "madya_otp_verify:{$id}|{$request->ip()}";
+        if (RateLimiter::tooManyAttempts($verifyThrottleKey, 5)) {
+            $seconds = RateLimiter::availableIn($verifyThrottleKey);
+
+            return response()->json([
+                'valid' => false,
+                'message' => "Terlalu banyak percobaan verifikasi. Coba lagi dalam {$seconds} detik.",
+            ], 429);
+        }
 
         $cached = Cache::get("madya_otp_{$id}");
         if (! $cached || ! isset($cached['code'])) {
@@ -275,13 +304,16 @@ class MadyaDashboardController extends Controller
             ], 422);
         }
 
-        if (trim((string) $cached['code']) !== trim((string) $request->input('code'))) {
+        if (! hash_equals(trim((string) $cached['code']), trim((string) $request->input('code')))) {
+            RateLimiter::hit($verifyThrottleKey, 300);
+
             return response()->json([
                 'valid' => false,
                 'message' => 'Kode persetujuan 6 digit tidak sesuai.',
             ], 422);
         }
 
+        RateLimiter::clear($verifyThrottleKey);
         Cache::put("madya_otp_verified_{$id}", true, now()->addMinutes(30));
 
         return response()->json([
@@ -328,7 +360,7 @@ class MadyaDashboardController extends Controller
         $cachedOtp = Cache::get("madya_otp_{$id}");
 
         if (! $isVerified) {
-            if ($cachedOtp && isset($cachedOtp['code']) && $inputCode === trim((string) $cachedOtp['code'])) {
+            if ($cachedOtp && isset($cachedOtp['code']) && $inputCode !== '' && hash_equals(trim((string) $cachedOtp['code']), $inputCode)) {
                 $isVerified = true;
             }
         }

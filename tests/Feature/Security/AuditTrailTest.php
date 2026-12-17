@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Voucher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -223,12 +224,27 @@ class AuditTrailTest extends TestCase
         $madya = $this->createStaffUser('kurator_madya');
         [$permohonan] = $this->createPermohonanWithDokumen($pemohon);
 
+        Cache::put("madya_otp_verified_{$permohonan->id}", true, now()->addMinutes(10));
+
         $response = $this->actingAs($madya)->post(route('madya.layanan.buat-ba', $permohonan->id), [
             'nomor_ba' => 'BA.01/WST/BHP.SBY/2026',
+            'hari' => 'Selasa',
+            'tanggal' => '2026-11-24',
+            'tempat_dibuat' => 'Surabaya',
+            'pihak_pertama_nama' => 'Hendra Andy Satya Gurning',
+            'pihak_pertama_nip' => '197505292001121001',
+            'pihak_pertama_jabatan' => 'Kepala Balai Harta Peninggalan Surabaya',
+            'pihak_kedua_nama' => 'Notaris Audit',
+            'pihak_kedua_jabatan' => 'Notaris Kota Surabaya',
+            'pihak_kedua_alamat' => 'Jl. Raya Darmo No. 10, Surabaya',
+            'deskripsi_wasiat' => '1 (satu) buah amplop coklat tertutup dan bersegel lak merah',
+            'nama_pewasiat' => 'Pewasiat Audit',
+            'saksi_1' => 'Budi Santoso, S.H.',
+            'saksi_2' => 'Rina Wulandari, S.H.',
             'catatan' => 'BA telah terbit.',
         ]);
 
-        $response->assertRedirect(route('madya.dashboard'));
+        $response->assertRedirect(route('madya.layanan.buat-ba.page', $permohonan->id));
 
         $this->assertDatabaseHas('audit_logs', [
             'action' => 'buat_ba_madya',

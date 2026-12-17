@@ -55,7 +55,7 @@ class LoginRequest extends FormRequest
             ->first();
 
         if (! $user && preg_match('/^[0-9]{16}$/', $login)) {
-            $user = User::all()->first(fn (User $u) => (string) $u->nik === $login);
+            $user = User::findByNik($login);
         }
 
         if (! $user || ! Hash::check($this->input('password'), $user->password)) {

@@ -31,8 +31,9 @@ RUN apt-get update && apt-get install -y \
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Enable Apache mod_rewrite & configure virtual host
-RUN a2enmod rewrite
+# Enable Apache mod_rewrite & configure virtual host and upload limits (30MB for Notaris/Pengacara PDFs)
+RUN a2enmod rewrite \
+    && printf "upload_max_filesize = 30M\npost_max_size = 32M\nexpose_php = Off\n" > /usr/local/etc/php/conf.d/uploads-security.ini
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
 
 WORKDIR /var/www/html
