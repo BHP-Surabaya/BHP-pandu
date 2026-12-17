@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'madya' => [
+        'approval_email' => env('MADYA_APPROVAL_EMAIL', 'yaffed@gmail.com'),
+    ],
+
 ];

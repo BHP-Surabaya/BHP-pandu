@@ -279,11 +279,9 @@
                                             <p class="font-bold text-gray-900 truncate">{{ $userItem->name }}</p>
                                             <p class="text-xs text-gray-500 truncate mt-0.5">{{ $userItem->email }}</p>
                                             @if ($userItem->nik)
-                                                @if (str_starts_with($userItem->nik, 'eyJ'))
-                                                    <p class="text-[10px] text-amber-700 mt-0.5" title="Data NIK terenkripsi tidak dapat dibaca dengan kunci aplikasi saat ini">NIK perlu diperiksa</p>
-                                                @else
-                                                    <p class="text-[10px] text-gray-400 font-mono mt-0.5">NIK: {{ $userItem->nik }}</p>
-                                                @endif
+                                                <p class="text-[10px] text-gray-400 font-mono mt-0.5">NIK: {{ $userItem->nik }}</p>
+                                            @elseif (! empty($userItem->getRawOriginal('nik')))
+                                                <p class="text-[10px] text-amber-700 mt-0.5" title="Data NIK terenkripsi tidak dapat dibaca dengan kunci aplikasi saat ini">NIK perlu diperiksa</p>
                                             @endif
                                         </div>
                                     </div>

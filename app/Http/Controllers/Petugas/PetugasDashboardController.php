@@ -17,7 +17,12 @@ class PetugasDashboardController extends Controller
      */
     public static function getPerluVerifikasiCount(): int
     {
-        return Permohonan::where('status', 'menunggu_verifikasi')->count();
+        return Permohonan::where('status', 'menunggu_verifikasi')
+            ->where(function ($q) {
+                $q->whereDoesntHave('voucher')
+                    ->orWhereHas('voucher', fn ($vq) => $vq->whereIn('status_pembayaran', ['lunas', 'sudah_bayar']));
+            })
+            ->count();
     }
 
     /**
@@ -29,6 +34,10 @@ class PetugasDashboardController extends Controller
 
         $query = Permohonan::with(['user', 'pewasiat', 'dokumens', 'voucher'])
             ->whereIn('status', ['menunggu_verifikasi', 'revisi'])
+            ->where(function ($q) {
+                $q->whereDoesntHave('voucher')
+                    ->orWhereHas('voucher', fn ($vq) => $vq->whereIn('status_pembayaran', ['lunas', 'sudah_bayar']));
+            })
             ->latest();
 
         if ($search !== '') {
@@ -46,7 +55,7 @@ class PetugasDashboardController extends Controller
         })->all();
 
         $stats = [
-            'total_perlu_verifikasi' => Permohonan::where('status', 'menunggu_verifikasi')->count(),
+            'total_perlu_verifikasi' => self::getPerluVerifikasiCount(),
             'total_selesai' => Permohonan::whereNotIn('status', ['draft', 'menunggu_verifikasi', 'revisi'])->count(),
         ];
 
@@ -127,7 +136,13 @@ class PetugasDashboardController extends Controller
     {
         $result = VerifikasiChecklistService::resolveTindakLanjut($request);
 
-        $permohonan = Permohonan::findOrFail($id);
+        $permohonan = Permohonan::with('voucher')->findOrFail($id);
+
+        if ($permohonan->voucher && ! $permohonan->voucher->isLunas()) {
+            return redirect()->route('petugas.dashboard')
+                ->with('error', 'Permohonan belum dapat diverifikasi karena pembayaran PNBP belum dinyatakan lunas oleh Bendahara.');
+        }
+
         $user = auth()->user();
 
         AuditLogger::log(

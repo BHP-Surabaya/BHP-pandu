@@ -4,6 +4,7 @@ namespace Tests\Feature\Kasubbag;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Notifications\ActivityWarningNotification;
 use Database\Seeders\KasubbagAccountSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -173,7 +174,7 @@ class KasubbagMonitoringTest extends TestCase
     public function test_account_can_read_warning_from_notification_inbox(): void
     {
         $user = User::factory()->create();
-        $user->notify(new \App\Notifications\ActivityWarningNotification(
+        $user->notify(new ActivityWarningNotification(
             activityLogId: 12,
             message: 'Silakan periksa aktivitas akun Anda.',
             senderName: 'Kasubbag',

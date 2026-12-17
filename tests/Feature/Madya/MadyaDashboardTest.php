@@ -120,6 +120,8 @@ class MadyaDashboardTest extends TestCase
 
     public function test_madya_can_request_and_verify_approval_otp_code(): void
     {
+        config(['app.debug' => true]);
+
         $madya = $this->createKuratorMadyaUser();
         $pemohon = $this->createPemohonUser();
         $permohonan = $this->createPermohonan($pemohon);

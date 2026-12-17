@@ -216,6 +216,7 @@ class PermohonanWasiatController extends Controller
         }
 
         abort_unless($permohonan->user_id === auth()->id(), 403);
+        $this->ensurePermohonanEditableByPemohon($permohonan);
 
         $documentAttributes = [
             'surat_kuasa' => 'Surat Kuasa',
@@ -258,6 +259,11 @@ class PermohonanWasiatController extends Controller
 
         foreach ($documentKeys as $key) {
             if ($request->hasFile($key)) {
+                $existingDoc = $permohonan->dokumens()->where('jenis_dokumen', $key)->first();
+                if ($existingDoc?->file_path) {
+                    Storage::disk('local')->delete($existingDoc->file_path);
+                }
+
                 $file = $request->file($key);
                 $path = $file->store("dokumens/{$permohonan->id}", 'local');
 
@@ -303,6 +309,7 @@ class PermohonanWasiatController extends Controller
         }
 
         abort_unless($permohonan->user_id === auth()->id(), 403);
+        $this->ensurePermohonanEditableByPemohon($permohonan);
 
         $requiresBuktiBayar = empty($permohonan->voucher?->file_voucher);
 
@@ -328,7 +335,6 @@ class PermohonanWasiatController extends Controller
                     'nomor_voucher' => trim((string) $request->nomor_voucher),
                     'nominal' => $permohonan->voucher?->nominal ?: Voucher::DEFAULT_TARIF_PNBP,
                     'status_pembayaran' => $permohonan->voucher?->status_pembayaran ?? 'belum_bayar',
-                    'tanggal_input' => now(),
                 ]
             );
             $permohonan->unsetRelation('voucher');
@@ -377,6 +383,7 @@ class PermohonanWasiatController extends Controller
         }
 
         abort_unless($permohonan->user_id === auth()->id(), 403);
+        $this->ensurePermohonanEditableByPemohon($permohonan);
 
         $request->validate([
             'konfirmasi_kebenaran' => ['required', 'accepted'],
@@ -385,7 +392,7 @@ class PermohonanWasiatController extends Controller
             'konfirmasi_kebenaran.accepted' => 'Anda wajib menyetujui pernyataan kebenaran data dan keabsahan dokumen sebelum mengirim permohonan.',
         ]);
 
-        if ($permohonan->status === 'draft') {
+        if (in_array($permohonan->status, ['draft', 'revisi'], true)) {
             $permohonan->update([
                 'status' => 'menunggu_verifikasi',
             ]);
@@ -401,6 +408,11 @@ class PermohonanWasiatController extends Controller
     public function uploadBuktiBayar(Request $request, Permohonan $permohonan): RedirectResponse
     {
         abort_unless($permohonan->user_id === auth()->id(), 403);
+        abort_if(
+            $permohonan->dokumen_terkunci || in_array($permohonan->status, ['selesai', 'ditolak'], true),
+            403,
+            'Permohonan telah dikunci atau selesai dan tidak dapat diubah.'
+        );
 
         $request->validate([
             'bukti_bayar' => $this->buktiBayarRules(required: true),
@@ -410,6 +422,16 @@ class PermohonanWasiatController extends Controller
 
         return redirect()->route('permohonan.index')
             ->with('status', "Foto bukti bayar untuk permohonan {$permohonan->nomor_permohonan} berhasil diunggah.");
+    }
+
+    /**
+     * Guard against tampering with locked, rejected, completed, or actively processed applications.
+     */
+    private function ensurePermohonanEditableByPemohon(Permohonan $permohonan): void
+    {
+        if ($permohonan->dokumen_terkunci || ! in_array($permohonan->status, ['draft', 'revisi', 'menunggu_voucher'], true)) {
+            abort(403, 'Berkas permohonan sedang diproses atau telah dikunci dan tidak dapat diubah.');
+        }
     }
 
     /**

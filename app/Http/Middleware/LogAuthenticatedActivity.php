@@ -30,26 +30,31 @@ class LogAuthenticatedActivity
         $accessAnomaly = in_array($statusCode, [401, 403, 429], true);
 
         if ($userId !== null || $failedLogin || $accessAnomaly) {
+            $persistedUserId = ($userId !== null && User::whereKey($userId)->exists()) ? $userId : null;
             $targetUser = $failedLogin ? $this->findLoginTarget($request) : null;
             $action = $failedLogin
                 ? 'security.login_failed'
                 : ($userId === null && $accessAnomaly
                     ? 'security.access_attempt'
                     : ($method === 'GET' ? 'activity.view' : 'activity.action'));
+            $detailsPayload = [
+                'method' => $method,
+                'route' => $routeName,
+                'path' => $path,
+                'status' => $statusCode,
+                'authenticated' => $userId !== null,
+                'target_user_id' => $targetUser?->id,
+            ];
+            if ($userId !== null && $persistedUserId === null) {
+                $detailsPayload['deleted_user_id'] = $userId;
+            }
             $log = new AuditLog([
-                'user_id' => $userId,
+                'user_id' => $persistedUserId,
                 'action' => $action,
                 'resource_type' => 'route',
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
-                'details' => [
-                    'method' => $method,
-                    'route' => $routeName,
-                    'path' => $path,
-                    'status' => $statusCode,
-                    'authenticated' => $userId !== null,
-                    'target_user_id' => $targetUser?->id,
-                ],
+                'details' => $detailsPayload,
             ]);
             $log->setRelation('targetUser', $targetUser);
             $suspiciousReason = ActivityDescription::suspiciousReason($log);
@@ -82,6 +87,6 @@ class LogAuthenticatedActivity
             return $user;
         }
 
-        return User::all()->first(fn (User $candidate): bool => (string) $candidate->nik === $identifier);
+        return User::findByNik($identifier);
     }
 }
