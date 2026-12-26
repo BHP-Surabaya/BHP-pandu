@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Permohonan;
 use App\Models\Pewasiat;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -504,5 +505,63 @@ class KasiDashboardTest extends TestCase
             return in_array('W15.AHU.AHU.1.AH.06.09-00018', $nomors) &&
                    ! in_array('W15.AHU.AHU.1.AH.06.01-00002', $nomors);
         });
+    }
+
+    public function test_kasi_sla_monitoring_classifies_thresholds_and_tindak_lanjut_writes_audit_log(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 25, 10, 0, 0, 'Asia/Jakarta'));
+
+        $kasi = $this->createKasiUser();
+        $pemohon = $this->createPemohonUser("Siti Ma'ruf");
+
+        // Masuk 16 Des 2026 -> Hari kalender ke-10 pada 25 Des 2026 -> Perhatian (8-12 hari kalender)
+        $perhatian = $this->createPermohonan($pemohon, [
+            'nomor_permohonan' => 'W15.AHU.SLA-PERHATIAN',
+            'status' => 'proses_muda',
+            'disposisi_pic' => 'Iman, Lutfy, Inara',
+        ]);
+        $perhatian->forceFill(['created_at' => Carbon::create(2026, 12, 16, 9, 0, 0, 'Asia/Jakarta')])->save();
+
+        // Masuk 13 Des 2026 -> Hari kalender ke-13 pada 25 Des 2026 -> Mendesak (13-14 hari kalender)
+        $mendesak = $this->createPermohonan($pemohon, [
+            'nomor_permohonan' => 'W15.AHU.SLA-MENDESAK',
+            'status' => 'proses_madya',
+            'disposisi_pic' => 'Iman, Lutfy, Inara',
+        ]);
+        $mendesak->forceFill(['created_at' => Carbon::create(2026, 12, 13, 9, 0, 0, 'Asia/Jakarta')])->save();
+
+        $dashboard = $this->actingAs($kasi)->get(route('kasi.dashboard'));
+        $dashboard->assertOk();
+        $dashboard->assertViewHas('stats', function (array $stats): bool {
+            return ($stats['sla_perhatian'] ?? 0) === 1
+                && ($stats['sla_mendesak'] ?? 0) === 1;
+        });
+
+        $this->actingAs($kasi)
+            ->post(route('kasi.tindak-lanjut', ['id' => $mendesak->id]), [
+                'alasan_keterlambatan' => 'Menunggu tandatangan berkas.',
+                'komitmen_penyelesaian' => 'Selesai besok pukul 15.00 WIB.',
+            ])
+            ->assertRedirect(route('kasi.dashboard'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'tindak_lanjut_sla_kasi',
+            'user_id' => $kasi->id,
+            'permohonan_id' => $mendesak->id,
+        ]);
+
+        // Verifikasi halaman history juga aman saat nama pemohon memiliki tanda petik
+        $closed = $this->createPermohonan($pemohon, [
+            'nomor_permohonan' => 'W15.AHU.CLOSED-APOSTROPHE',
+            'status' => 'selesai',
+            'disposisi_pic' => 'Iman, Lutfy, Inara',
+        ]);
+        $this->actingAs($kasi)
+            ->get(route('kasi.history'))
+            ->assertOk()
+            ->assertSee($closed->nomor_permohonan)
+            ->assertSee('selesaiCount', false)
+            ->assertSee('matchesSearchAndDate', false);
     }
 }

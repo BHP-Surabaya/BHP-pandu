@@ -195,6 +195,11 @@
                                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                                 Menunggu Verifikasi Master Admin (Pengajuan {{ ucfirst($user->jenis_akun) }})
                             </span>
+                        @elseif ($user->status_verifikasi === 'ditolak')
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200 flex items-center gap-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                Verifikasi Profesi Ditolak
+                            </span>
                         @else
                             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
                                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
@@ -238,6 +243,26 @@
                     <p class="text-xs text-amber-900/90 leading-relaxed">
                         Anda telah mendaftarkan pengajuan profesi <strong>{{ ucfirst($user->jenis_akun) }}</strong>. Pada saat akun belum diverifikasi oleh Master Admin, maka status akun Anda tetap sebagai <strong>Akun Perorangan</strong>. Dokumen Anda sedang dalam antrean verifikasi legalitas.
                     </p>
+                </div>
+            </div>
+        @elseif ($user->status_verifikasi === 'ditolak')
+            <!-- Banner Status Pengajuan Verifikasi Profesi Ditolak -->
+            <div class="p-4 bg-red-50/90 border border-red-200/90 rounded-2xl flex items-start gap-3 shadow-xs">
+                <div class="w-8 h-8 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <div class="space-y-1">
+                    <h4 class="text-xs sm:text-sm font-bold text-red-950">Pengajuan Verifikasi Profesi Ditolak</h4>
+                    <p class="text-xs text-red-900/90 leading-relaxed">
+                        Pengajuan verifikasi profesi <strong>{{ ucfirst((string) $user->jenis_akun) }}</strong> Anda ditolak oleh Master Admin. Akun Anda saat ini tetap aktif sebagai <strong>Akun Perorangan</strong>. Silakan unggah ulang berkas legalitas di bawah ini untuk mengajukan verifikasi ulang.
+                    </p>
+                    @if ($user->catatan_verifikasi)
+                        <p class="text-xs font-semibold text-red-950 bg-white/80 border border-red-200 rounded-xl px-3 py-2 mt-2">
+                            Catatan Master Admin: {{ $user->catatan_verifikasi }}
+                        </p>
+                    @endif
                 </div>
             </div>
         @endif

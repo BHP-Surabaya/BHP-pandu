@@ -4,6 +4,7 @@
     'subtitle',
     'nextStageButtonLabel' => 'Lolos Semua (Iya) — Lanjutkan',
     'showQrScanner' => false,
+    'defaultAllIya' => false,
 ])
 
 @php
@@ -14,33 +15,34 @@
 <div class="bg-white rounded-3xl border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col lg:flex-1 lg:min-h-0">
 
     <!-- Header Card (Tetap diam di atas panel verifikasi) -->
-    <div class="p-5 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-100 shrink-0">
+    <div class="px-5 py-3 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-b border-gray-100 shrink-0">
         <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shadow-2xs flex-shrink-0">
+            <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shadow-2xs flex-shrink-0">
                 <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                 </svg>
             </div>
             <div>
-                <h2 class="text-base font-bold text-gray-900 tracking-tight">
+                <h2 class="text-sm sm:text-base font-bold text-gray-900 tracking-tight leading-tight">
                     Verifikasi Data Input dan Persyaratan
                 </h2>
-                <p class="text-xs text-gray-500 mt-0.5">
+                <p class="text-[11px] sm:text-xs text-gray-500">
                     {{ $subtitle }}
                 </p>
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 shrink-0">
             <template x-if="hasTidak">
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 shadow-2xs">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700 whitespace-nowrap">
                     <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                    <span x-text="tidakCount">0</span>&nbsp;poin perlu perbaikan
+                    <span x-text="tidakCount">0</span><span> perbaikan</span>
                 </span>
             </template>
 
-            <span class="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-gray-50 border border-gray-200/80 text-xs font-semibold text-gray-700 font-mono shadow-2xs">
-                <span x-text="completedCount" class="font-bold text-[#1d68d8]">0</span>&nbsp;dari 13 diperiksa
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-gray-50 border border-gray-200/80 text-xs font-semibold text-gray-500 font-mono whitespace-nowrap"
+                  title="Jumlah poin yang sudah diperiksa">
+                <span x-text="completedCount" class="font-bold text-[#1d68d8]">{{ $defaultAllIya ? 13 : 0 }}</span><span>/13</span>
             </span>
         </div>
     </div>
@@ -87,8 +89,8 @@
                             @endphp
                             <tr class="transition"
                                 :class="answers.{{ $key }} === 'tidak' ? 'bg-rose-50/35' : ({{ $isQrItem ? 'qrVerified ? \'bg-emerald-50/40\' : ' : '' }}'hover:bg-gray-50/50')">
-                                <td class="py-3.5 px-4 text-center text-gray-500 font-bold align-top">{{ $item['code'] }}</td>
-                                <td class="py-3.5 px-4 text-gray-800 leading-relaxed align-top">
+                                <td class="py-2.5 px-4 text-center text-gray-500 font-bold align-top">{{ $item['code'] }}</td>
+                                <td class="py-2.5 px-4 text-gray-800 leading-relaxed align-top">
                                     <div>{!! $item['html'] !!}</div>
 
                                     @if ($isQrItem)
@@ -139,7 +141,7 @@
                                         </div>
                                     </template>
                                 </td>
-                                <td class="py-3.5 px-6 text-right whitespace-nowrap align-top">
+                                <td class="py-2.5 px-6 text-right whitespace-nowrap align-top">
                                     <input type="hidden" name="{{ $key }}" :value="answers.{{ $key }}">
                                     <div class="inline-flex items-center gap-1.5 justify-end">
                                         <button type="button"

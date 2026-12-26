@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Permohonan;
 use App\Services\AuditLogger;
 use App\Services\VerifikasiChecklistService;
+use App\Services\WorkingDaySlaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -17,6 +18,8 @@ class PetugasDashboardController extends Controller
      */
     public static function getPerluVerifikasiCount(): int
     {
+        WorkingDaySlaService::syncOverdueBendaharaVouchers();
+
         return Permohonan::where('status', 'menunggu_verifikasi')
             ->where(function ($q) {
                 $q->whereDoesntHave('voucher')
@@ -30,6 +33,8 @@ class PetugasDashboardController extends Controller
      */
     public function index(Request $request): View
     {
+        WorkingDaySlaService::syncOverdueBendaharaVouchers();
+
         $search = trim((string) $request->input('search', ''));
 
         $query = Permohonan::with(['user', 'pewasiat', 'dokumens', 'voucher'])
@@ -134,6 +139,8 @@ class PetugasDashboardController extends Controller
      */
     public function tindakLanjut(Request $request, string|int $id): RedirectResponse
     {
+        WorkingDaySlaService::syncOverdueBendaharaVouchers();
+
         $result = VerifikasiChecklistService::resolveTindakLanjut($request);
 
         $permohonan = Permohonan::with('voucher')->findOrFail($id);
@@ -228,6 +235,7 @@ class PetugasDashboardController extends Controller
             'tipe_badge' => 'purple',
             'catatan' => $permohonan->catatan_petugas ?? $permohonan->catatan_revisi ?? 'Permohonan masuk dari portal pemohon.',
             'dokumen_list' => $dokumenList,
+            'tahap1' => VerifikasiChecklistService::formatTahap1Data($permohonan),
         ];
     }
 

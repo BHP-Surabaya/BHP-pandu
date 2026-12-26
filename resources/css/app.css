@@ -28,3 +28,29 @@
     background-color: #94a3b8;
 }
 
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+@layer components {
+    table:has(> thead) {
+        border-collapse: collapse;
+        border: 1px solid #e2e8f0;
+    }
+
+    table:has(> thead) > thead > tr > th {
+        border: 1px solid #e2e8f0;
+        border-bottom-color: #cbd5e1;
+        background-color: #f8fafc;
+    }
+
+    table:has(> thead) > tbody > tr > td {
+        border: 1px solid #e2e8f0;
+    }
+}
+

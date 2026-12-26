@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use Carbon\Carbon;
 use DateTimeInterface;
 
 class BhpSurabayaReferenceService
@@ -184,20 +183,16 @@ class BhpSurabayaReferenceService
      *     sla_level: string
      * }
      */
-    public static function computeSla(?DateTimeInterface $createdAt): array
+    public static function computeSla(?DateTimeInterface $startAt): array
     {
-        $slaTotalHari = 14;
-        $created = $createdAt ? Carbon::instance($createdAt) : now();
-        $slaHariKe = min(max(1, (int) $created->diffInDays(now()) + 1), $slaTotalHari);
-        $slaHariTersisa = max(0, $slaTotalHari - $slaHariKe);
-        $slaLevel = $slaHariTersisa <= 2 ? 'danger' : ($slaHariTersisa <= 6 ? 'warning' : 'safe');
+        $sla = WorkingDaySlaService::computeWorkingDaySla($startAt, WorkingDaySlaService::KASI_CALENDAR_DAYS);
 
         return [
-            'batas_sla' => $created->copy()->addDays($slaTotalHari)->translatedFormat('d M Y'),
-            'sla_total_hari' => $slaTotalHari,
-            'sla_hari_ke' => $slaHariKe,
-            'sla_hari_tersisa' => $slaHariTersisa,
-            'sla_level' => $slaLevel,
+            'batas_sla' => $sla['batas_sla'],
+            'sla_total_hari' => $sla['sla_total_hari'],
+            'sla_hari_ke' => $sla['sla_hari_ke'],
+            'sla_hari_tersisa' => $sla['sla_hari_tersisa'],
+            'sla_level' => $sla['sla_level'],
         ];
     }
 

@@ -27,7 +27,15 @@
                 </p>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                <a href="{{ route('sidang.room', $permohonan->id) }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0c2a55] hover:bg-[#103873] text-xs font-bold text-white shadow-xs transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+                    </svg>
+                    <span>Ruang Sidang Virtual</span>
+                </a>
+
                 <a href="{{ route('madya.layanan.buat-ba.page', $permohonan->id) }}"
                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-2xs transition">
                     <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -232,6 +240,94 @@
                 </div>
             @endforeach
         </div>
+
+        <!-- ================= REKAMAN VIDEO SIDANG VIRTUAL (TERSIMPAN OTOMATIS DI SERVER) ================= -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base sm:text-lg font-extrabold text-[#0c2a55]">
+                            Rekaman Video Sidang Virtual
+                        </h2>
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-[#1d68d8] border border-blue-200">
+                            {{ isset($recordings) ? $recordings->count() : 0 }} Video
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Hasil rekaman sidang virtual tersimpan otomatis di penyimpanan privat BHP Surabaya dan ikut terkunci saat berkas sidang dikunci.
+                    </p>
+                </div>
+
+                <a href="{{ route('sidang.room', $permohonan->id) }}"
+                   class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1d68d8] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition shrink-0 self-start sm:self-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+                    </svg>
+                    <span>Buka Ruang Sidang &amp; Rekam</span>
+                </a>
+            </div>
+
+            @if (isset($recordings) && $recordings->isNotEmpty())
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    @foreach ($recordings as $rec)
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden flex flex-col">
+                            <div class="bg-slate-950 aspect-video relative">
+                                <video controls preload="metadata" class="w-full h-full object-contain">
+                                    <source src="{{ route('secure.sidang-recording.stream', $rec->id) }}" type="{{ $rec->mime_type ?: 'video/webm' }}">
+                                    Browser Anda tidak mendukung pemutaran video HTML5.
+                                </video>
+                            </div>
+
+                            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-900 leading-snug">
+                                        {{ $rec->title }}
+                                    </h3>
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 mt-1">
+                                        <span>Durasi: <strong class="text-slate-700">{{ $rec->formatted_duration }}</strong></span>
+                                        <span>Ukuran: <strong class="text-slate-700">{{ $rec->formatted_file_size }}</strong></span>
+                                        <span>Direkam oleh: <strong class="text-slate-700">{{ $rec->recorder?->name ?? 'Host BHP' }}</strong></span>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                                    <div class="flex items-center gap-2">
+                                        <a href="{{ route('secure.sidang-recording.stream', $rec->id) }}" target="_blank"
+                                           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+                                            <span>Buka Tab Baru</span>
+                                        </a>
+                                        <a href="{{ route('secure.sidang-recording.download', $rec->id) }}"
+                                           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 hover:bg-blue-100 text-xs font-bold text-blue-700 transition">
+                                            <span>Unduh Video</span>
+                                        </a>
+                                    </div>
+
+                                    @if (! $permohonan->dokumen_terkunci)
+                                        <form action="{{ route('madya.sidang-recording.delete', $rec->id) }}" method="POST" onsubmit="return confirm('Hapus rekaman video sidang ini secara permanen?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    @else
+                                        <span class="text-[11px] font-semibold text-amber-700">Terkunci</span>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <div class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center space-y-2">
+                    <p class="text-sm font-bold text-slate-700">Belum Ada Rekaman Sidang Tersimpan</p>
+                    <p class="text-xs text-slate-500 max-w-md mx-auto">
+                        Klik tombol <strong>Buka Ruang Sidang &amp; Rekam</strong> di atas untuk memulai sidang virtual langsung di web. Rekaman akan otomatis muncul dan dapat diputar ulang di sini.
+                    </p>
+                </div>
+            @endif
+        </section>
 
     </div>
 </x-portal-layout>

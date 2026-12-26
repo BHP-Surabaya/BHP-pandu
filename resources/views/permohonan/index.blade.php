@@ -92,6 +92,28 @@
 
         <x-pnbp-reminder-banner :reminders="$pnbpReminders ?? collect()" :show-action-link="false" />
 
+        @if (isset($permohonanPerluJadwal) && $permohonanPerluJadwal->isNotEmpty())
+            <div class="mb-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/90 text-blue-950 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-[#0066d6] text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
+                        </svg>
+                    </div>
+                    <div class="space-y-0.5">
+                        <h3 class="text-sm font-bold text-[#0c2a55]">Berkas Lolos Verifikasi — Silakan Pilih Jadwal Pembukaan Wasiat</h3>
+                        <p class="text-xs text-blue-900/90 leading-relaxed">
+                            Terdapat <strong>{{ $permohonanPerluJadwal->count() }}</strong> permohonan yang siap dijadwalkan. Pilih tanggal kosong di kalender (mulai H+1 / besok setelah verifikasi Kurator Muda).
+                        </p>
+                    </div>
+                </div>
+                <a href="{{ route('permohonan.jadwal', $permohonanPerluJadwal->first()->id) }}"
+                   class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0066d6] hover:bg-[#0055b8] text-white text-xs font-bold shadow-xs transition whitespace-nowrap shrink-0">
+                    <span>Pilih Jadwal di Kalender</span>
+                </a>
+            </div>
+        @endif
+
         <!-- Card List Table -->
         <div class="bg-white rounded-xl border border-gray-200/80 shadow-[0_2px_8px_rgba(0,0,0,0.02)] overflow-hidden">
             @if ($permohonans->isEmpty())
@@ -127,6 +149,7 @@
                                 <th class="px-5 py-3.5 text-center border-r border-blue-200/70 whitespace-nowrap">No. Permohonan</th>
                                 <th class="px-5 py-3.5 text-center border-r border-blue-200/70">Nama Pewasiat</th>
                                 <th class="px-5 py-3.5 text-center border-r border-blue-200/70 whitespace-nowrap">Status</th>
+                                <th class="px-5 py-3.5 text-center border-r border-blue-200/70 whitespace-nowrap">Jadwal Pembukaan</th>
                                 <th class="px-5 py-3.5 text-center border-r border-blue-200/70 whitespace-nowrap">Tanggal Dibuat</th>
                                 <th class="px-5 py-3.5 text-center whitespace-nowrap">Aksi</th>
                             </tr>
@@ -147,6 +170,8 @@
                                                 'Draft' => ['bg-amber-50 text-amber-800 border border-amber-200/90', 'bg-amber-500'],
                                                 'Verifikasi PNBP' => ['bg-sky-50 text-sky-800 border border-sky-200/90', 'bg-sky-500'],
                                                 'Verifikasi Berkas' => ['bg-indigo-50 text-indigo-800 border border-indigo-200/90', 'bg-indigo-500'],
+                                                'Pilih Jadwal' => ['bg-blue-50 text-blue-800 border border-blue-200/90', 'bg-blue-600'],
+                                                'Jadwal Diajukan' => ['bg-teal-50 text-teal-800 border border-teal-200/90', 'bg-teal-600'],
                                                 'Perlu Revisi' => ['bg-rose-50 text-rose-800 border border-rose-200/90', 'bg-rose-500'],
                                                 'Ditolak' => ['bg-red-50 text-red-800 border border-red-200/90', 'bg-red-500'],
                                                 'Selesai' => ['bg-emerald-50 text-emerald-800 border border-emerald-200/90', 'bg-emerald-500'],
@@ -158,6 +183,20 @@
                                             <span>{{ $pemohonStatus }}</span>
                                         </span>
                                     </td>
+                                    <td class="px-5 py-4 text-center align-middle border-r border-gray-200/70 whitespace-nowrap">
+                                        @if ($p->jadwal_pembukaan)
+                                            <div class="font-bold text-[#0c2a55]">
+                                                {{ $p->jadwal_pembukaan->copy()->locale('id')->translatedFormat('d M Y') }}
+                                            </div>
+                                            <div class="text-[11px] text-gray-500">
+                                                {{ $p->jadwal_pembukaan->format('H.i') }} WIB
+                                            </div>
+                                        @elseif ($p->canPemohonChooseSchedule())
+                                            <span class="text-[11px] font-semibold text-blue-700">Siap dipilih</span>
+                                        @else
+                                            <span class="text-gray-400">-</span>
+                                        @endif
+                                    </td>
                                     <td class="px-5 py-4 text-center align-middle border-r border-gray-200/70 text-gray-500 whitespace-nowrap">
                                         {{ $p->created_at->format('d M Y, H:i') }}
                                     </td>
@@ -165,7 +204,30 @@
                                         @php
                                             $hasBuktiBayar = ! empty($p->voucher?->file_voucher);
                                         @endphp
-                                        <div class="inline-flex items-center justify-center gap-2">
+                                        <div class="inline-flex items-center justify-center gap-2 flex-wrap">
+                                            @if ($p->canPemohonChooseSchedule())
+                                                <a href="{{ route('permohonan.jadwal', $p->id) }}"
+                                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-lg transition {{ $p->jadwal_pembukaan ? 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100' : 'bg-[#0c2a55] text-white hover:bg-[#103873] shadow-xs' }}">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
+                                                    </svg>
+                                                    <span>{{ $p->jadwal_pembukaan ? 'Ubah Jadwal' : 'Pilih Jadwal' }}</span>
+                                                </a>
+                                            @elseif ($p->jadwal_pembukaan)
+                                                <a href="{{ route('permohonan.jadwal', $p->id) }}"
+                                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition">
+                                                    <span>Lihat Jadwal</span>
+                                                </a>
+                                            @endif
+                                            @if (($p->jadwal_pembukaan || $p->sidangRoom?->status === 'berlangsung') && ! in_array($p->status, ['draft', 'ditolak'], true))
+                                                <a href="{{ route('sidang.room', $p->id) }}"
+                                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-lg transition {{ $p->sidangRoom?->status === 'berlangsung' ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs' : 'bg-[#1d68d8] hover:bg-blue-700 text-white shadow-xs' }}">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+                                                    </svg>
+                                                    <span>Masuk Ruang Sidang</span>
+                                                </a>
+                                            @endif
                                             @if ($hasBuktiBayar)
                                                 <a href="{{ route('secure.voucher.show', $p->voucher->id) }}"
                                                    target="_blank"

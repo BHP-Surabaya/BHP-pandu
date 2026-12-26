@@ -222,6 +222,10 @@ class UserVerificationController extends Controller
 
         $userName = $user->name;
 
+        if ($user->foto_profil) {
+            Storage::disk('public')->delete($user->foto_profil);
+        }
+
         // Clean up stored files if any
         $filesToDelete = array_filter([
             $user->sk_notaris,

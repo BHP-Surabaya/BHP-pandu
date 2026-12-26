@@ -14,6 +14,7 @@ use App\Http\Controllers\Petugas\PetugasDashboardController;
 use App\Http\Controllers\Petugas\PetugasGatewayController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SecureDocumentController;
+use App\Http\Controllers\SidangRoomController;
 use App\Models\Permohonan;
 use Illuminate\Support\Facades\Route;
 
@@ -55,7 +56,7 @@ Route::get('/dashboard', function () {
     }
 
     $user = auth()->user();
-    $userPermohonans = Permohonan::with(['pewasiat', 'voucher'])
+    $userPermohonans = Permohonan::with(['pewasiat', 'voucher', 'sidangRoom'])
         ->where('user_id', $user->id)
         ->latest()
         ->get();
@@ -68,9 +69,11 @@ Route::get('/dashboard', function () {
     ];
 
     $permohonanPerluTindakan = $userPermohonans->first(fn ($p) => in_array($p->status, ['menunggu_voucher', 'revisi']));
+    $permohonanPerluJadwal = $userPermohonans->first(fn (Permohonan $p) => $p->canPemohonChooseSchedule() && $p->jadwal_pembukaan === null);
+    $permohonanSidangAktif = $userPermohonans->first(fn (Permohonan $p) => ($p->jadwal_pembukaan !== null || $p->sidangRoom?->status === 'berlangsung') && in_array($p->status, ['proses_muda', 'proses_madya'], true));
     $permohonanSiapSidang = $userPermohonans->firstWhere('status', 'selesai');
 
-    return view('dashboard', compact('userPermohonans', 'stats', 'permohonanPerluTindakan', 'permohonanSiapSidang'));
+    return view('dashboard', compact('userPermohonans', 'stats', 'permohonanPerluTindakan', 'permohonanPerluJadwal', 'permohonanSidangAktif', 'permohonanSiapSidang'));
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware(['auth', 'role:master_admin'])->prefix('admin')->name('admin.')->group(function () {
@@ -136,10 +139,11 @@ Route::middleware(['auth', 'role:kurator_madya,madya'])->prefix('madya')->name('
     Route::get('/layanan/{id}/cetak', [MadyaDashboardController::class, 'cetakPage'])->name('layanan.cetak.page');
     Route::post('/layanan/{id}/cetak-dokumen', [MadyaDashboardController::class, 'cetakDokumen'])->name('layanan.cetak-dokumen');
 
-    // Pengelolaan & Unggah 6 Berkas Dokumen Sidang
+    // Pengelolaan & Unggah 6 Berkas Dokumen Sidang + Rekaman Video Sidang
     Route::get('/layanan/{id}/upload', [MadyaDashboardController::class, 'uploadPage'])->name('layanan.upload.page');
     Route::post('/layanan/{id}/upload-dokumen', [MadyaDashboardController::class, 'uploadDokumen'])->name('layanan.upload-dokumen');
     Route::delete('/dokumen/{id}', [MadyaDashboardController::class, 'deleteDokumen'])->name('dokumen.delete');
+    Route::delete('/rekaman-sidang/{recording}', [SidangRoomController::class, 'deleteRecording'])->name('sidang-recording.delete');
     Route::post('/layanan/{id}/toggle-kunci-dokumen', [MadyaDashboardController::class, 'toggleKunciDokumen'])->name('layanan.toggle-kunci');
 
     // Selesaikan & Arsipkan / Aktifkan Kembali
@@ -193,6 +197,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/permohonan/{permohonan}/tahap-4', [PermohonanWasiatController::class, 'tahap4'])->name('permohonan.tahap4');
     Route::post('/permohonan/{permohonan}/tahap-4', [PermohonanWasiatController::class, 'storeTahap4'])->name('permohonan.tahap4.store');
     Route::post('/permohonan/{permohonan}/bukti-bayar', [PermohonanWasiatController::class, 'uploadBuktiBayar'])->name('permohonan.bukti-bayar');
+    Route::get('/permohonan/{permohonan}/jadwal', [PermohonanWasiatController::class, 'jadwal'])->name('permohonan.jadwal');
+    Route::post('/permohonan/{permohonan}/jadwal', [PermohonanWasiatController::class, 'storeJadwal'])->name('permohonan.jadwal.store');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -206,7 +212,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/dokumen/{id}/download', [SecureDocumentController::class, 'downloadDokumen'])->name('dokumen.download');
         Route::get('/voucher/{id}', [SecureDocumentController::class, 'showVoucher'])->name('voucher.show');
         Route::get('/user-dokumen/{userId}/{type}', [SecureDocumentController::class, 'showUserDokumen'])->name('user-dokumen.show');
+        Route::get('/sidang-recording/{recording}', [SidangRoomController::class, 'streamRecording'])->name('sidang-recording.stream');
+        Route::get('/sidang-recording/{recording}/download', [SidangRoomController::class, 'downloadRecording'])->name('sidang-recording.download');
     });
+
+    // Ruang Sidang Virtual Built-In (WebRTC + Perekaman Server)
+    Route::get('/sidang/permohonan/{permohonan}', [SidangRoomController::class, 'show'])->name('sidang.room');
+    Route::post('/sidang/rooms/{room}/guest-link', [SidangRoomController::class, 'manageGuestLink'])->name('sidang.api.guest-link');
+    Route::post('/sidang/rooms/{room}/end', [SidangRoomController::class, 'endRoom'])->name('sidang.api.end');
+    Route::post('/sidang/rooms/{room}/reopen', [SidangRoomController::class, 'reopenRoom'])->name('sidang.api.reopen');
+    Route::post('/sidang/rooms/{room}/recordings/start', [SidangRoomController::class, 'startRecording'])->name('sidang.recordings.start');
+    Route::post('/sidang/rooms/{room}/recordings/{recording}/chunk', [SidangRoomController::class, 'appendRecordingChunk'])->name('sidang.recordings.chunk');
+    Route::post('/sidang/rooms/{room}/recordings/{recording}/finish', [SidangRoomController::class, 'finishRecording'])->name('sidang.recordings.finish');
 });
+
+// Link Tamu Ruang Sidang (Saksi / Ahli Waris tanpa login) + Signaling API bersama (auth atau sesi tamu terotorisasi)
+Route::get('/sidang/tamu/{token}', [SidangRoomController::class, 'guestShow'])->name('sidang.guest.show');
+Route::post('/sidang/tamu/{token}', [SidangRoomController::class, 'guestEnter'])->middleware('throttle:20,1')->name('sidang.guest.enter');
+Route::post('/sidang/rooms/{room}/join', [SidangRoomController::class, 'join'])->name('sidang.api.join');
+Route::post('/sidang/rooms/{room}/poll', [SidangRoomController::class, 'poll'])->name('sidang.api.poll');
+Route::post('/sidang/rooms/{room}/signal', [SidangRoomController::class, 'sendSignal'])->name('sidang.api.signal');
+Route::post('/sidang/rooms/{room}/leave', [SidangRoomController::class, 'leave'])->name('sidang.api.leave');
 
 require __DIR__.'/auth.php';

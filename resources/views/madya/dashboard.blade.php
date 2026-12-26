@@ -147,17 +147,37 @@
 
                                 <!-- JADWAL PEMBUKAAN -->
                                 <td class="py-4 px-4 whitespace-nowrap">
-                                    <div class="font-semibold text-slate-800 text-xs sm:text-sm">
+                                    <div class="font-semibold text-xs sm:text-sm {{ ($item['has_jadwal'] ?? false) ? 'text-slate-800' : 'text-amber-700' }}">
                                         {{ $item['jadwal_pembukaan'] ?? '-' }}
                                     </div>
                                     <div class="text-xs text-slate-500 mt-0.5">
                                         {{ $item['waktu_pembukaan'] ?? '-' }}
                                     </div>
+                                    @if (! empty($item['jadwal_status_label']))
+                                        <span class="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border {{ ($item['jadwal_status_level'] ?? '') === 'success' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (($item['jadwal_status_level'] ?? '') === 'info' ? 'bg-blue-50 text-[#1d68d8] border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200') }}">
+                                            <span class="w-1.5 h-1.5 rounded-full {{ ($item['jadwal_status_level'] ?? '') === 'success' ? 'bg-emerald-500' : (($item['jadwal_status_level'] ?? '') === 'info' ? 'bg-[#1d68d8]' : 'bg-amber-500') }}"></span>
+                                            <span>{{ $item['jadwal_status_label'] }}</span>
+                                        </span>
+                                    @endif
                                 </td>
 
                                 <!-- AKSI -->
                                 <td class="py-4 px-4 text-right whitespace-nowrap">
                                     <div class="flex items-center justify-end gap-1.5">
+                                        <!-- Tombol Ruang Sidang Virtual -->
+                                        <a href="{{ route('sidang.room', $item['id']) }}"
+                                           title="Masuk Ruang Sidang Virtual & Rekam Video"
+                                           class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold shadow-2xs transition {{ ($item['sidang_room_status'] ?? '') === 'berlangsung' ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-[#0c2a55] hover:bg-[#103873] text-white' }}">
+                                            @if (($item['sidang_room_status'] ?? '') === 'berlangsung')
+                                                <span class="w-2 h-2 rounded-full bg-emerald-200 animate-pulse"></span>
+                                            @else
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+                                                </svg>
+                                            @endif
+                                            <span>Ruang Sidang</span>
+                                        </a>
+
                                         <!-- Tombol Buat / Reviu BA -->
                                         <a href="{{ route('madya.layanan.buat-ba.page', $item['id']) }}" 
                                            title="{{ $item['has_ba'] ? 'Reviu Berita Acara & Otorisasi OTP' : 'Buat Berita Acara Baru' }}"
@@ -192,7 +212,7 @@
 
                                         <!-- Tombol Tindak Lanjut Modal -->
                                         <button type="button" 
-                                                @click="bukaModal({{ json_encode($item) }})"
+                                                @click="bukaModal(@js($item))"
                                                 title="Modal Alur Kerja Layanan"
                                                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
                                             <span>Opsi</span>

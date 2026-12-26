@@ -46,7 +46,7 @@
 
                 <div class="flex items-center gap-2.5">
                     <!-- Export CSV Button -->
-                    <a href="{{ route('bendahara.history.export') }}" 
+                    <a href="{{ route('bendahara.history.export', request()->only(['q', 'date_from', 'date_to'])) }}" 
                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs transition hover:shadow">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
@@ -99,7 +99,7 @@
                 </div>
                 <div class="min-w-0">
                     <span class="text-2xl sm:text-3xl font-black text-gray-900 leading-none tracking-tight block">
-                        100%
+                        {{ $stats['kelengkapan_bukti_persen'] ?? 0 }}%
                     </span>
                     <span class="text-xs font-bold text-gray-800 mt-1 block">
                         Kelengkapan Bukti Voucher
@@ -261,12 +261,19 @@
 
                                 <!-- 8. Status -->
                                 <td class="py-4 px-4 text-center">
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                        <svg class="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                        </svg>
-                                        Lunas
-                                    </span>
+                                    @if ($item['auto_verified_overdue'] ?? false)
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                            Dianggap Bayar (&gt;14 Hari)
+                                        </span>
+                                        <span class="block text-[10px] font-semibold text-rose-600 mt-0.5">Tanggung Jawab Bendahara</span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                            <svg class="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                            </svg>
+                                            Lunas
+                                        </span>
+                                    @endif
                                 </td>
 
                                 <!-- 9. Detail -->

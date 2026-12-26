@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\JadwalPembukaanService;
+use App\Services\WorkingDaySlaService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -84,9 +86,18 @@ class Permohonan extends Model
             'ditolak' => 'Ditolak',
             'selesai' => 'Selesai',
             'menunggu_verifikasi' => $this->isMenungguVerifikasiPnbp() ? 'Verifikasi PNBP' : 'Verifikasi Berkas',
-            'disetujui_pertama', 'menunggu_disposisi', 'proses_muda', 'proses_madya' => 'Verifikasi Berkas',
+            'proses_muda' => $this->jadwal_pembukaan === null ? 'Pilih Jadwal' : 'Jadwal Diajukan',
+            'disetujui_pertama', 'menunggu_disposisi', 'proses_madya' => 'Verifikasi Berkas',
             default => $this->status_label,
         };
+    }
+
+    /**
+     * Determine whether the pemohon can pick or update the opening schedule on the calendar.
+     */
+    public function canPemohonChooseSchedule(): bool
+    {
+        return JadwalPembukaanService::canPemohonChooseSchedule($this);
     }
 
     /**
@@ -130,15 +141,11 @@ class Permohonan extends Model
     }
 
     /**
-     * Get calculated SLA days remaining (Standard: 14 hari kerja / hari).
+     * Get calculated SLA calendar days remaining from KASI entry to completion (Standard: 14 hari kalender).
      */
     public function getSlaSisaHariAttribute(): int
     {
-        $created = $this->created_at ?? now();
-        $elapsed = (int) $created->diffInDays(now());
-        $remaining = 14 - $elapsed;
-
-        return max(0, $remaining);
+        return WorkingDaySlaService::computeKasiSla($this)['sla_hari_tersisa'];
     }
 
     /**
@@ -179,5 +186,21 @@ class Permohonan extends Model
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class)->latest('created_at');
+    }
+
+    /**
+     * Get the virtual courtroom room for this permohonan.
+     */
+    public function sidangRoom(): HasOne
+    {
+        return $this->hasOne(SidangRoom::class);
+    }
+
+    /**
+     * Get the saved video recordings for this permohonan.
+     */
+    public function sidangRecordings(): HasMany
+    {
+        return $this->hasMany(SidangRecording::class)->latest();
     }
 }

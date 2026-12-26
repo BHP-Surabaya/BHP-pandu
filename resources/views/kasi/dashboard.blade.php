@@ -415,7 +415,7 @@
                         </span>
                     </div>
                     <p class="text-xs text-gray-400 mt-1 font-normal">
-                        Layanan yang telah didisposisikan dan belum diselesaikan dalam standar waktu layanan 14 hari kerja
+                        Layanan yang telah didisposisikan dan belum diselesaikan dalam standar waktu layanan 14 hari kalender
                     </p>
                 </div>
 

@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -229,6 +230,32 @@ class UserVerificationTest extends TestCase
         $this->assertSame('perorangan', $notaris->status_akun);
         $this->assertSame('ditolak', $notaris->status_verifikasi);
         $this->assertSame('File SK Notaris buram dan tidak dapat dibaca.', $notaris->catatan_verifikasi);
+
+        // Efek penolakan langsung terlihat di dashboard dan profil pemohon
+        $this->actingAs($notaris)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Pengajuan Verifikasi Profesi Ditolak')
+            ->assertSee('File SK Notaris buram dan tidak dapat dibaca.');
+
+        $this->actingAs($notaris)
+            ->get(route('profile.edit'))
+            ->assertOk()
+            ->assertSee('Verifikasi Profesi Ditolak')
+            ->assertSee('File SK Notaris buram dan tidak dapat dibaca.');
+
+        // Unggah ulang berkas legalitas di profil mengembalikan status ke menunggu_verifikasi
+        Storage::fake('local');
+        $newSk = UploadedFile::fake()->create('sk_notaris_baru.pdf', 200, 'application/pdf');
+        $this->actingAs($notaris)
+            ->patch(route('profile.update'), [
+                'name' => $notaris->name,
+                'email' => $notaris->email,
+                'sk_notaris' => $newSk,
+            ])
+            ->assertRedirect(route('profile.edit'));
+
+        $this->assertSame('menunggu_verifikasi', $notaris->fresh()->status_verifikasi);
     }
 
     public function test_master_admin_is_redirected_to_verification_from_dashboard(): void
@@ -326,11 +353,13 @@ class UserVerificationTest extends TestCase
     {
         Storage::fake('public');
         Storage::disk('public')->put('sk_notaris/sample.pdf', 'content');
+        Storage::disk('public')->put('foto_profil/avatar.jpg', 'img');
 
         $admin = $this->createMasterAdmin();
         $user = User::factory()->create([
             'role' => 'pemohon',
             'sk_notaris' => 'sk_notaris/sample.pdf',
+            'foto_profil' => 'foto_profil/avatar.jpg',
         ]);
 
         $response = $this->actingAs($admin)->delete(route('admin.verifikasi.destroy', $user));
@@ -340,6 +369,7 @@ class UserVerificationTest extends TestCase
 
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
         $this->assertFalse(Storage::disk('public')->exists('sk_notaris/sample.pdf'));
+        $this->assertFalse(Storage::disk('public')->exists('foto_profil/avatar.jpg'));
     }
 
     public function test_master_admin_cannot_delete_themselves_or_other_master_admin(): void

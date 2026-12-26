@@ -129,9 +129,85 @@
                     Lihat Berkas
                 </a>
             </div>
+        @elseif (Auth::user()?->status_verifikasi === 'ditolak')
+            <!-- Banner Pengajuan Verifikasi Profesi Ditolak -->
+            <div class="p-4 sm:p-5 bg-gradient-to-r from-red-50 to-rose-50 border border-red-200/90 rounded-2xl flex items-start gap-3.5 shadow-xs">
+                <div class="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <div class="flex-1 space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="text-sm font-bold text-red-950">Pengajuan Verifikasi Profesi Ditolak</h3>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-200/80 text-red-900 uppercase tracking-wider">
+                            Status: Akun Perorangan
+                        </span>
+                    </div>
+                    <p class="text-xs text-red-900/90 leading-relaxed">
+                        Pengajuan verifikasi profesi <strong>{{ ucfirst((string) Auth::user()->jenis_akun) }}</strong> Anda ditolak oleh Master Admin.
+                        @if (Auth::user()->catatan_verifikasi)
+                            <span class="block mt-1 font-semibold text-red-950">Catatan verifikasi: {{ Auth::user()->catatan_verifikasi }}</span>
+                        @endif
+                    </p>
+                </div>
+                <a href="{{ route('profile.edit') }}" class="shrink-0 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs rounded-lg transition shadow-xs">
+                    Perbarui Berkas
+                </a>
+            </div>
         @endif
 
         <x-pnbp-reminder-banner :reminders="$userPermohonans->filter(fn ($p) => $p->voucher?->reminder_sent_at !== null && ! $p->voucher?->isLunas())" />
+
+        @if (! empty($permohonanPerluJadwal))
+            <!-- Banner Pilih Jadwal Pembukaan Wasiat -->
+            <div class="p-4 sm:p-5 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/90 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-xs">
+                <div class="flex items-start gap-3.5">
+                    <div class="w-10 h-10 rounded-xl bg-[#0066d6] text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
+                        </svg>
+                    </div>
+                    <div class="space-y-0.5">
+                        <h3 class="text-sm font-bold text-[#0c2a55]">Silakan Pilih Jadwal Pembukaan Wasiat</h3>
+                        <p class="text-xs text-blue-900/90 leading-relaxed">
+                            Permohonan <strong class="font-mono">{{ $permohonanPerluJadwal->nomor_permohonan }}</strong> telah lolos verifikasi. Klik tombol di samping untuk memilih tanggal kosong di kalender.
+                        </p>
+                    </div>
+                </div>
+                <a href="{{ route('permohonan.jadwal', $permohonanPerluJadwal->id) }}"
+                   class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#0066d6] hover:bg-[#0055b8] text-white font-bold text-xs rounded-xl transition shadow-xs whitespace-nowrap">
+                    <span>Pilih Jadwal di Kalender</span>
+                </a>
+            </div>
+        @endif
+
+        @if (! empty($permohonanSidangAktif))
+            <!-- Banner Masuk Ruang Sidang Virtual -->
+            <div class="p-4 sm:p-5 bg-gradient-to-r from-slate-900 to-[#0c2a55] border border-blue-800/60 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-md text-white">
+                <div class="flex items-start gap-3.5">
+                    <div class="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/40 text-blue-200 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+                        </svg>
+                    </div>
+                    <div class="space-y-0.5">
+                        <h3 class="text-sm font-bold text-white">Ruang Sidang Virtual Tersedia</h3>
+                        <p class="text-xs text-blue-100/85 leading-relaxed">
+                            Permohonan <strong class="font-mono">{{ $permohonanSidangAktif->nomor_permohonan }}</strong>
+                            @if ($permohonanSidangAktif->jadwal_pembukaan)
+                                dijadwalkan pada <strong>{{ $permohonanSidangAktif->jadwal_pembukaan->copy()->locale('id')->translatedFormat('l, d F Y') }}, {{ $permohonanSidangAktif->jadwal_pembukaan->format('H.i') }} WIB</strong>.
+                            @endif
+                            Masuk langsung tanpa perlu aplikasi Zoom.
+                        </p>
+                    </div>
+                </div>
+                <a href="{{ route('sidang.room', $permohonanSidangAktif->id) }}"
+                   class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#1d68d8] hover:bg-blue-500 text-white font-bold text-xs rounded-xl transition shadow-sm whitespace-nowrap">
+                    <span>Masuk Ruang Sidang</span>
+                </a>
+            </div>
+        @endif
 
         <!-- ================= KATALOG LAYANAN ================= -->
         @php
@@ -421,6 +497,7 @@
             </div>
             @endif
 
+        </div>
         </div>
 
         <!-- Siluet Panorama Memanjang Surabaya & BHP (Jembatan Suramadu, Tugu Pahlawan, Skyline & Gedung BHP) -->

@@ -7,6 +7,7 @@ use App\Mail\PnbpPaymentReminderMail;
 use App\Models\Permohonan;
 use App\Models\Voucher;
 use App\Services\AuditLogger;
+use App\Services\WorkingDaySlaService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,8 @@ class BendaharaPnbpController extends Controller
      */
     public static function getPerluVerifikasiCount(): int
     {
+        WorkingDaySlaService::syncOverdueBendaharaVouchers();
+
         return Permohonan::whereHas('voucher', function ($q) {
             $q->where('status_pembayaran', '!=', 'lunas');
         })->count();
@@ -41,6 +44,8 @@ class BendaharaPnbpController extends Controller
      */
     public function index(Request $request): View
     {
+        WorkingDaySlaService::syncOverdueBendaharaVouchers();
+
         $statusFilter = $request->query('status', 'all');
         $search = trim((string) $request->query('q', ''));
 
@@ -52,15 +57,15 @@ class BendaharaPnbpController extends Controller
 
         $pnbpList = $permohonans->map(function (Permohonan $item) {
             $voucher = $item->voucher;
-            $statusPnbp = $voucher?->status_pembayaran ?? 'belum_bayar';
-            if ($statusPnbp === 'lunas') {
-                $statusPnbp = 'sudah_bayar';
-            }
+            $rawStatus = $voucher?->status_pembayaran ?? 'belum_bayar';
+            $isAutoOverdue = (bool) ($voucher?->auto_verified_overdue ?? false);
+            $statusPnbp = $rawStatus === 'lunas' ? 'sudah_bayar' : $rawStatus;
 
             $created = $item->created_at ?? now();
-            $hariBerjalan = max(1, (int) $created->copy()->startOfDay()->diffInDays(now()->startOfDay()) + 1);
-            $sisaHari = max(0, 14 - $hariBerjalan);
-            $isExpired = $statusPnbp !== 'sudah_bayar' && $hariBerjalan > 14;
+            $sla = WorkingDaySlaService::computeBendaharaSla($item);
+            $hariBerjalan = $sla['sla_hari_berjalan'];
+            $sisaHari = $isAutoOverdue || $statusPnbp === 'sudah_bayar' ? 0 : $sla['sla_hari_tersisa'];
+            $isExpired = $isAutoOverdue || ($statusPnbp !== 'sudah_bayar' && $sla['is_overdue']);
             $reminderCount = (int) ($voucher?->reminder_count ?? 0);
 
             $slaStatus = 'normal';
@@ -78,7 +83,9 @@ class BendaharaPnbpController extends Controller
                 'nama_pewasiat' => $item->pewasiat?->nama_lengkap ?? 'Pewasiat',
                 'tanggal_masuk' => $created->translatedFormat('d M Y'),
                 'tanggal_masuk_iso' => $created->format('Y-m-d'),
+                'batas_tenggat' => $sla['batas_sla'],
                 'status_pnbp' => $statusPnbp,
+                'auto_verified_overdue' => $isAutoOverdue,
                 'nominal_tagihan' => Voucher::resolveNominal($voucher),
                 'nomor_voucher' => $voucher?->nomor_voucher ?? '-',
                 'ntpn' => $voucher?->ntpn,
@@ -92,7 +99,7 @@ class BendaharaPnbpController extends Controller
                 'reminder_count' => $reminderCount,
                 'reminder_sent_at' => $voucher?->reminder_sent_at ? $voucher->reminder_sent_at->translatedFormat('d M Y, H.i').' WIB' : null,
                 'keterangan_sla' => $isExpired
-                    ? 'Standar waktu layanan 14 hari kalender terlampaui — menjadi tanggung jawab Bendahara.'
+                    ? 'Tenggat 14 hari kalender terlampaui — otomatis dianggap bayar & diteruskan ke KASI; kebobolan data menjadi tanggung jawab Bendahara.'
                     : ($statusPnbp === 'sudah_bayar'
                         ? 'Telah diverifikasi lunas.'
                         : ($reminderCount > 0 ? "Reminder terkirim ({$reminderCount}x) ke pemohon." : 'Perlu reminder pembayaran ke pemohon.')),
@@ -100,7 +107,7 @@ class BendaharaPnbpController extends Controller
         })->all();
 
         $filteredList = collect($pnbpList)->filter(function ($item) use ($statusFilter, $search) {
-            if ($statusFilter === 'sudah_bayar' && ($item['status_pnbp'] ?? '') !== 'sudah_bayar') {
+            if ($statusFilter === 'sudah_bayar' && (($item['status_pnbp'] ?? '') !== 'sudah_bayar' || ($item['is_expired'] ?? false))) {
                 return false;
             }
             if ($statusFilter === 'belum_bayar' && (($item['status_pnbp'] ?? '') !== 'belum_bayar' || ($item['is_expired'] ?? false))) {
@@ -131,7 +138,7 @@ class BendaharaPnbpController extends Controller
         $stats = [
             'total_semua' => count($pnbpList),
             'total_verifikasi' => count($pnbpList),
-            'sudah_bayar' => collect($pnbpList)->where('status_pnbp', 'sudah_bayar')->count(),
+            'sudah_bayar' => collect($pnbpList)->where('status_pnbp', 'sudah_bayar')->where('is_expired', false)->count(),
             'total_terverifikasi' => collect($pnbpList)->where('status_pnbp', 'sudah_bayar')->count(),
             'belum_bayar' => collect($pnbpList)->where('status_pnbp', 'belum_bayar')->where('is_expired', false)->count(),
             'kadaluarsa' => collect($pnbpList)->where('is_expired', true)->count(),
@@ -208,6 +215,7 @@ class BendaharaPnbpController extends Controller
         }
         $voucher->nominal = (int) ($validated['nominal'] ?? ($voucher->nominal ?: Voucher::DEFAULT_TARIF_PNBP));
         $voucher->tanggal_bayar = $validated['tanggal_bayar'] ?? $voucher->tanggal_bayar ?? now()->toDateString();
+        $voucher->verified_at = $voucher->verified_at ?? now();
         $voucher->status_pembayaran = 'lunas';
         if ($filePath) {
             $voucher->file_voucher = $filePath;
@@ -333,15 +341,87 @@ class BendaharaPnbpController extends Controller
         $dateFrom = $request->query('date_from');
         $dateTo = $request->query('date_to');
 
-        $query = Permohonan::with(['user', 'pewasiat', 'voucher'])
+        $filteredHistory = $this->filteredPaidHistory($search, $dateFrom, $dateTo);
+
+        $totalTransaksi = count($filteredHistory);
+        $withVoucherFile = collect($filteredHistory)->filter(fn (array $item): bool => ! empty($item['file_voucher_url']))->count();
+
+        $stats = [
+            'total_transaksi' => $totalTransaksi,
+            'total_nominal' => collect($filteredHistory)->sum('nominal'),
+            'kelengkapan_bukti_persen' => $totalTransaksi > 0 ? (int) round(($withVoucherFile / $totalTransaksi) * 100) : 0,
+        ];
+
+        return view('bendahara.history', [
+            'historyList' => $filteredHistory,
+            'stats' => $stats,
+            'totalNominal' => $stats['total_nominal'],
+            'search' => $search,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+        ]);
+    }
+
+    /**
+     * Ekspor riwayat verifikasi PNBP ke CSV format (mengikuti filter aktif).
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $search = trim((string) $request->query('q', ''));
+        $dateFrom = $request->query('date_from');
+        $dateTo = $request->query('date_to');
+
+        $filteredHistory = $this->filteredPaidHistory($search, $dateFrom, $dateTo);
+
+        $fileName = 'Riwayat-PNBP-'.date('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($filteredHistory) {
+            $handle = fopen('php://output', 'w');
+            // UTF-8 BOM agar Excel membaca karakter UTF-8 dengan benar
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['No', 'Nomor Layanan', 'Nomor Voucher', 'Jenis Layanan', 'Pemohon', 'Pewasiat', 'NTPN', 'Nominal (Rp)', 'Tanggal Bayar', 'Status']);
+
+            $no = 1;
+            foreach ($filteredHistory as $item) {
+                fputcsv($handle, [
+                    $no++,
+                    $this->sanitizeCsvCell((string) ($item['nomor_layanan'] ?? '-')),
+                    $this->sanitizeCsvCell((string) ($item['nomor_voucher'] ?? '-')),
+                    $this->sanitizeCsvCell((string) ($item['jenis_layanan'] ?? '-')),
+                    $this->sanitizeCsvCell((string) ($item['nama_pemohon'] ?? 'Pemohon')),
+                    $this->sanitizeCsvCell((string) ($item['nama_pewasiat'] ?? 'Pewasiat')),
+                    $this->sanitizeCsvCell((string) ($item['ntpn'] ?? '-')),
+                    (int) ($item['nominal'] ?? 0),
+                    $item['tanggal_bayar_iso'] ?? '-',
+                    $this->sanitizeCsvCell((string) ($item['status'] ?? 'Lunas')),
+                ]);
+            }
+            fclose($handle);
+        }, $fileName, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+        ]);
+    }
+
+    /**
+     * Build and filter the paid PNBP history dataset shared by history view and CSV export.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function filteredPaidHistory(string $search, mixed $dateFrom, mixed $dateTo): array
+    {
+        WorkingDaySlaService::syncOverdueBendaharaVouchers();
+
+        $permohonans = Permohonan::with(['user', 'pewasiat', 'voucher'])
             ->whereHas('voucher', fn ($q) => $q->where('status_pembayaran', 'lunas'))
-            ->latest();
+            ->latest()
+            ->get();
 
-        $permohonans = $query->get();
-
-        $historyList = $permohonans->map(function (Permohonan $item) {
+        $historyList = $permohonans->map(function (Permohonan $item): array {
             $voucher = $item->voucher;
             $tanggalBayarIso = $voucher?->tanggal_bayar ? Carbon::parse($voucher->tanggal_bayar)->format('Y-m-d') : null;
+            $isAutoOverdue = (bool) ($voucher?->auto_verified_overdue ?? false);
+            $verifiedAt = $voucher?->verified_at ?? $voucher?->updated_at;
 
             return [
                 'id' => $item->id,
@@ -355,15 +435,19 @@ class BendaharaPnbpController extends Controller
                 'nominal' => Voucher::resolveNominal($voucher),
                 'tanggal_bayar' => $voucher?->tanggal_bayar ? Carbon::parse($voucher->tanggal_bayar)->translatedFormat('d M Y') : '-',
                 'tanggal_bayar_iso' => $tanggalBayarIso,
-                'tanggal_verifikasi' => $voucher?->updated_at?->translatedFormat('d M Y, H.i').' WIB' ?? '-',
+                'tanggal_verifikasi' => $verifiedAt ? $verifiedAt->translatedFormat('d M Y, H.i').' WIB' : '-',
                 'file_voucher_url' => $voucher?->file_voucher ? route('secure.voucher.show', $voucher->id) : null,
                 'file_voucher_nama' => $voucher?->file_voucher ? basename($voucher->file_voucher) : null,
-                'diverifikasi_oleh' => 'Bendahara Penerimaan BHP',
-                'status' => 'Lunas',
+                'diverifikasi_oleh' => $isAutoOverdue ? 'Otomatis Sistem (Tanggung Jawab Bendahara)' : 'Bendahara Penerimaan BHP',
+                'auto_verified_overdue' => $isAutoOverdue,
+                'status' => $isAutoOverdue ? 'Dianggap Bayar (Lewat 14 Hari)' : 'Lunas',
             ];
         })->all();
 
-        $filteredHistory = collect($historyList)->filter(function ($item) use ($search, $dateFrom, $dateTo) {
+        $dateFromStr = is_string($dateFrom) ? trim($dateFrom) : '';
+        $dateToStr = is_string($dateTo) ? trim($dateTo) : '';
+
+        return collect($historyList)->filter(function (array $item) use ($search, $dateFromStr, $dateToStr): bool {
             if ($search !== '') {
                 $needle = mb_strtolower($search);
                 $haystack = mb_strtolower(
@@ -380,71 +464,32 @@ class BendaharaPnbpController extends Controller
                 }
             }
 
-            if (! empty($dateFrom) && ! empty($item['tanggal_bayar_iso'])) {
-                if ($item['tanggal_bayar_iso'] < $dateFrom) {
-                    return false;
-                }
+            if ($dateFromStr !== '' && (empty($item['tanggal_bayar_iso']) || $item['tanggal_bayar_iso'] < $dateFromStr)) {
+                return false;
             }
 
-            if (! empty($dateTo) && ! empty($item['tanggal_bayar_iso'])) {
-                if ($item['tanggal_bayar_iso'] > $dateTo) {
-                    return false;
-                }
+            if ($dateToStr !== '' && (empty($item['tanggal_bayar_iso']) || $item['tanggal_bayar_iso'] > $dateToStr)) {
+                return false;
             }
 
             return true;
         })->values()->all();
-
-        $stats = [
-            'total_transaksi' => count($filteredHistory),
-            'total_nominal' => collect($filteredHistory)->sum('nominal'),
-        ];
-
-        return view('bendahara.history', [
-            'historyList' => $filteredHistory,
-            'stats' => $stats,
-            'totalNominal' => $stats['total_nominal'],
-            'search' => $search,
-            'dateFrom' => $dateFrom,
-            'dateTo' => $dateTo,
-        ]);
     }
 
     /**
-     * Ekspor riwayat verifikasi PNBP ke CSV format.
+     * Neutralize spreadsheet formula injection characters in exported CSV cells.
      */
-    public function export(Request $request): StreamedResponse
+    private function sanitizeCsvCell(string $value): string
     {
-        $query = Permohonan::with(['user', 'pewasiat', 'voucher'])
-            ->whereHas('voucher', fn ($q) => $q->where('status_pembayaran', 'lunas'))
-            ->latest();
+        if ($value === '' || $value === '-') {
+            return $value;
+        }
 
-        $permohonans = $query->get();
+        $firstChar = $value[0];
+        if (in_array($firstChar, ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$value;
+        }
 
-        $fileName = 'Riwayat-PNBP-'.date('Ymd-His').'.csv';
-
-        return response()->streamDownload(function () use ($permohonans) {
-            $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['No', 'Nomor Layanan', 'Jenis Layanan', 'Pemohon', 'Pewasiat', 'NTPN', 'Nominal (Rp)', 'Tanggal Bayar', 'Status']);
-
-            $no = 1;
-            foreach ($permohonans as $item) {
-                fputcsv($handle, [
-                    $no++,
-                    $item->nomor_permohonan,
-                    $item->jenis_layanan_label,
-                    $item->user?->name ?? 'Pemohon',
-                    $item->pewasiat?->nama_lengkap ?? 'Pewasiat',
-                    $item->voucher?->ntpn ?? '-',
-                    Voucher::resolveNominal($item->voucher),
-                    $item->voucher?->tanggal_bayar ?? '-',
-                    'Lunas',
-                ]);
-            }
-            fclose($handle);
-        }, $fileName, [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
-        ]);
+        return $value;
     }
 }

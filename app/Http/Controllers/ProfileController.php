@@ -70,30 +70,45 @@ class ProfileController extends Controller
             $validated['foto_profil'] = null;
         }
 
+        $uploadedLegalDocument = false;
+
         if ($request->hasFile('sk_notaris')) {
             $this->deleteUserPrivateDocument($request->user()->sk_notaris);
             $validated['sk_notaris'] = $request->file('sk_notaris')->store('sk_notaris', 'local');
+            $uploadedLegalDocument = true;
         }
 
         if ($request->hasFile('ba_sumpah_notaris')) {
             $this->deleteUserPrivateDocument($request->user()->berita_acara_sumpah);
             $validated['berita_acara_sumpah'] = $request->file('ba_sumpah_notaris')->store('berita_acara_sumpah', 'local');
             unset($validated['ba_sumpah_notaris']);
+            $uploadedLegalDocument = true;
         }
 
         if ($request->hasFile('sk_ppat')) {
             $this->deleteUserPrivateDocument($request->user()->sk_ppat);
             $validated['sk_ppat'] = $request->file('sk_ppat')->store('sk_ppat', 'local');
+            $uploadedLegalDocument = true;
         }
 
         if ($request->hasFile('berita_acara_sumpah')) {
             $this->deleteUserPrivateDocument($request->user()->berita_acara_sumpah);
             $validated['berita_acara_sumpah'] = $request->file('berita_acara_sumpah')->store('berita_acara_sumpah', 'local');
+            $uploadedLegalDocument = true;
         }
 
         if ($request->hasFile('id_card_pengacara')) {
             $this->deleteUserPrivateDocument($request->user()->id_card_pengacara);
             $validated['id_card_pengacara'] = $request->file('id_card_pengacara')->store('id_card_pengacara', 'local');
+            $uploadedLegalDocument = true;
+        }
+
+        if (
+            $uploadedLegalDocument
+            && $request->user()->status_verifikasi === 'ditolak'
+            && in_array($request->user()->jenis_akun, ['notaris', 'pengacara'], true)
+        ) {
+            $validated['status_verifikasi'] = 'menunggu_verifikasi';
         }
 
         $request->user()->fill($validated);

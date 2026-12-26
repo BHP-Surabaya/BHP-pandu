@@ -19,10 +19,7 @@
             this.searchHistory = '';
         },
 
-        isItemVisible(jenis, text, isoMasuk, isoSelesai) {
-            if (this.filterJenis !== 'all' && jenis !== this.filterJenis) {
-                return false;
-            }
+        matchesSearchAndDate(text, isoMasuk, isoSelesai) {
             if (this.searchHistory && !text.includes(this.searchHistory.toLowerCase())) {
                 return false;
             }
@@ -34,6 +31,13 @@
                 return false;
             }
             return true;
+        },
+
+        isItemVisible(jenis, text, isoMasuk, isoSelesai) {
+            if (this.filterJenis !== 'all' && jenis !== this.filterJenis) {
+                return false;
+            }
+            return this.matchesSearchAndDate(text, isoMasuk, isoSelesai);
         },
 
         get activeFilterCount() {
@@ -50,17 +54,27 @@
             }).length;
         },
 
+        get selesaiCount() {
+            return this.items.filter(item => {
+                if (item.status === 'Permohonan Ditolak') return false;
+                let text = ((item.nomor_layanan || '') + ' ' + (item.jenis_layanan || '') + ' ' + (item.detail_layanan || '') + ' ' + (item.pemohon || '')).toLowerCase();
+                return this.isItemVisible(item.jenis_layanan, text, item.tanggal_masuk_iso || '', item.tanggal_selesai_iso || '');
+            }).length;
+        },
+
         get skhwCount() {
             return this.items.filter(item => {
+                if (item.jenis_layanan !== 'SKHW') return false;
                 let text = ((item.nomor_layanan || '') + ' ' + (item.jenis_layanan || '') + ' ' + (item.detail_layanan || '') + ' ' + (item.pemohon || '')).toLowerCase();
-                return this.isItemVisible('SKHW', text, item.tanggal_masuk_iso || '', item.tanggal_selesai_iso || '');
+                return this.matchesSearchAndDate(text, item.tanggal_masuk_iso || '', item.tanggal_selesai_iso || '');
             }).length;
         },
 
         get wasiatCount() {
             return this.items.filter(item => {
+                if (item.jenis_layanan !== 'Wasiat') return false;
                 let text = ((item.nomor_layanan || '') + ' ' + (item.jenis_layanan || '') + ' ' + (item.detail_layanan || '') + ' ' + (item.pemohon || '')).toLowerCase();
-                return this.isItemVisible('Wasiat', text, item.tanggal_masuk_iso || '', item.tanggal_selesai_iso || '');
+                return this.matchesSearchAndDate(text, item.tanggal_masuk_iso || '', item.tanggal_selesai_iso || '');
             }).length;
         },
 
@@ -140,7 +154,7 @@
                     </svg>
                 </div>
                 <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight" x-text="visibleCount">
+                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight" x-text="selesaiCount">
                         {{ $statsHistory['layanan_selesai'] ?? count($historyLayanan) }}
                     </span>
                     <div class="min-w-0 flex flex-col justify-center">
@@ -387,7 +401,7 @@
                     <tbody class="divide-y divide-gray-100 text-xs">
                         @forelse (($rawHistoryLayanan ?? $historyLayanan) as $item)
                             <tr class="hover:bg-gray-50/60 transition group"
-                                x-show="isItemVisible('{{ $item['jenis_layanan'] }}', '{{ strtolower($item['nomor_layanan'].' '.$item['jenis_layanan'].' '.$item['detail_layanan'].' '.$item['pemohon']) }}', '{{ $item['tanggal_masuk_iso'] ?? '' }}', '{{ $item['tanggal_selesai_iso'] ?? '' }}')">
+                                x-show="isItemVisible(@js($item['jenis_layanan']), @js(strtolower($item['nomor_layanan'].' '.$item['jenis_layanan'].' '.$item['detail_layanan'].' '.$item['pemohon'])), @js($item['tanggal_masuk_iso'] ?? ''), @js($item['tanggal_selesai_iso'] ?? ''))">
                                 
                                 <!-- Nomor Layanan -->
                                 <td class="py-4 px-6 font-semibold text-gray-900 whitespace-nowrap">
@@ -434,7 +448,7 @@
 
                                 <!-- Durasi Layanan -->
                                 <td class="py-4 px-6 font-bold text-gray-900 whitespace-nowrap">
-                                    {{ $item['durasi_layanan'] ?? '3 hari kerja' }}
+                                    {{ $item['durasi_layanan'] ?? '3 hari kalender' }}
                                 </td>
 
                                 <!-- Hasil Column (Selesai / Ditolak Pill & Subtext) -->
