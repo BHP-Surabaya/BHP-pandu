@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Kasi;
 use App\Http\Controllers\Controller;
 use App\Models\Permohonan;
 use App\Services\AuditLogger;
+use App\Services\WorkingDaySlaService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -138,6 +139,8 @@ class KasiDashboardController extends Controller
      */
     public static function getPerluDisposisiCount(): int
     {
+        WorkingDaySlaService::syncOverdueBendaharaVouchers();
+
         return self::perluDisposisiQuery()->count();
     }
 
@@ -146,9 +149,11 @@ class KasiDashboardController extends Controller
      */
     public function index(Request $request): View
     {
+        WorkingDaySlaService::syncOverdueBendaharaVouchers();
+
         // 1. Layanan Baru (Belum Didisposisikan)
         $permohonanBaru = self::perluDisposisiQuery()
-            ->with(['user', 'pewasiat'])
+            ->with(['user', 'pewasiat', 'voucher'])
             ->latest()
             ->get();
 
@@ -167,7 +172,7 @@ class KasiDashboardController extends Controller
         })->all();
 
         // 2. Pemantauan SLA Aktif (hanya layanan yang sudah didisposisikan / berjalan dan belum close case)
-        $permohonanSla = Permohonan::with(['user', 'pewasiat', 'auditLogs'])
+        $permohonanSla = Permohonan::with(['user', 'pewasiat', 'voucher', 'auditLogs'])
             ->whereNotIn('status', ['draft', 'selesai', 'ditolak'])
             ->where(function (Builder $query): void {
                 $query->whereNotNull('disposisi_pic')
@@ -177,14 +182,14 @@ class KasiDashboardController extends Controller
             ->get();
 
         $pemantauanSla = $permohonanSla->map(function (Permohonan $item) {
-            $created = $item->created_at ?? now();
-            $hariBerjalan = max(1, (int) $created->diffInDays(now()) + 1);
-            $sisaHari = max(0, 14 - $hariBerjalan);
+            $sla = WorkingDaySlaService::computeKasiSla($item);
+            $hariBerjalan = $sla['sla_hari_berjalan'];
+            $sisaHari = $sla['sla_hari_tersisa'];
             $stage = $this->resolveStageProgress($item);
 
             $level = 'normal';
             $statusLabel = 'NORMAL';
-            if ($hariBerjalan > 14) {
+            if ($sla['is_overdue']) {
                 $level = 'danger';
                 $statusLabel = 'TERLAMBAT';
             } elseif ($hariBerjalan >= 13) {
@@ -212,7 +217,7 @@ class KasiDashboardController extends Controller
                 'sla_sisa' => $sisaHari,
                 'sla_status' => $statusLabel,
                 'sla_level' => $level,
-                'batas_waktu' => $created->copy()->addDays(14)->translatedFormat('d M Y'),
+                'batas_waktu' => $sla['batas_sla'],
                 'tipe_badge' => $item->jenis_layanan === 'skhw' ? 'sky' : 'purple',
                 'catatan' => $item->disposisi_kasi ?? $item->catatan_petugas ?? 'Dalam proses telaah berkas',
             ];
@@ -240,12 +245,15 @@ class KasiDashboardController extends Controller
             })->all();
 
         // 4. Pemeriksaan Selesai (status: selesai)
-        $pemeriksaanSelesai = Permohonan::with(['user', 'pewasiat'])
+        $pemeriksaanSelesai = Permohonan::with(['user', 'pewasiat', 'voucher'])
             ->where('status', 'selesai')
             ->latest('updated_at')
             ->take(15)
             ->get()
             ->map(function (Permohonan $item) {
+                $startAt = WorkingDaySlaService::kasiSlaStartAt($item);
+                $durasiHari = WorkingDaySlaService::elapsedWorkingDays($startAt, $item->updated_at ?? now());
+
                 return [
                     'id' => $item->id,
                     'nomor_layanan' => $item->nomor_permohonan ?: ('W15.AHU-'.str_pad((string) $item->id, 5, '0', STR_PAD_LEFT)),
@@ -253,7 +261,7 @@ class KasiDashboardController extends Controller
                     'detail_layanan' => $item->jenis_layanan_label,
                     'pemohon' => $item->user?->name ?? 'Pemohon',
                     'tanggal_selesai' => $item->updated_at?->translatedFormat('d M Y') ?? now()->translatedFormat('d M Y'),
-                    'durasi_layanan' => max(1, (int) ($item->created_at?->diffInDays($item->updated_at) ?? 1)).' hari kerja',
+                    'durasi_layanan' => "{$durasiHari} hari kalender",
                     'status' => 'Selesai',
                     'keterangan_hasil' => $item->nomor_berita_acara ? "BA: {$item->nomor_berita_acara}" : 'Layanan telah diselesaikan',
                     'tipe_badge' => $item->jenis_layanan === 'skhw' ? 'sky' : 'purple',
@@ -315,7 +323,7 @@ class KasiDashboardController extends Controller
      */
     public function history(Request $request): View
     {
-        $query = Permohonan::with(['user', 'pewasiat'])
+        $query = Permohonan::with(['user', 'pewasiat', 'voucher'])
             ->whereIn('status', ['selesai', 'ditolak'])
             ->latest('updated_at');
 
@@ -332,7 +340,7 @@ class KasiDashboardController extends Controller
         $historyLayanan = $permohonans->map(function (Permohonan $item) {
             $created = $item->created_at ?? now();
             $selesai = $item->updated_at ?? now();
-            $durasi = max(1, (int) $created->diffInDays($selesai));
+            $durasi = WorkingDaySlaService::elapsedWorkingDays(WorkingDaySlaService::kasiSlaStartAt($item), $selesai);
 
             return [
                 'id' => $item->id,
@@ -346,7 +354,7 @@ class KasiDashboardController extends Controller
                 'tanggal_disposisi_iso' => $item->tanggal_disposisi?->format('Y-m-d') ?? $created->format('Y-m-d'),
                 'tanggal_selesai' => $selesai?->translatedFormat('d M Y') ?? '-',
                 'tanggal_selesai_iso' => $selesai?->format('Y-m-d') ?? '',
-                'durasi_layanan' => "{$durasi} hari kerja",
+                'durasi_layanan' => "{$durasi} hari kalender",
                 'status' => $item->status_label,
                 'keterangan_hasil' => $item->disposisi_pic ? "Disposisi ke: {$item->disposisi_pic}" : 'Menunggu tindakan',
                 'tipe_badge' => $item->jenis_layanan === 'skhw' ? 'sky' : 'purple',
@@ -511,9 +519,18 @@ class KasiDashboardController extends Controller
         ]);
 
         $permohonan = Permohonan::findOrFail($id);
+        $user = auth()->user();
 
         if (($validated['aksi'] ?? null) === 'tandai_selesai') {
             $permohonan->update(['status' => 'selesai']);
+
+            AuditLogger::log(
+                action: 'tindak_lanjut_sla_kasi',
+                permohonan: $permohonan,
+                description: "Kasi {$user->name} menandai layanan {$permohonan->nomor_permohonan} sebagai selesai melalui tindak lanjut SLA.",
+                resource: $permohonan,
+                details: ['aksi' => 'tandai_selesai']
+            );
 
             return redirect()->route('kasi.dashboard')
                 ->with('success', "Tindak lanjut {$permohonan->nomor_permohonan} berhasil: Status telah ditandai Selesai.");
@@ -524,6 +541,18 @@ class KasiDashboardController extends Controller
                 'disposisi_kasi' => "Alasan: {$validated['alasan_keterlambatan']}. Komitmen: {$validated['komitmen_penyelesaian']}",
             ]);
         }
+
+        AuditLogger::log(
+            action: 'tindak_lanjut_sla_kasi',
+            permohonan: $permohonan,
+            description: "Kasi {$user->name} menyimpan konfirmasi tindak lanjut SLA untuk permohonan {$permohonan->nomor_permohonan}.",
+            resource: $permohonan,
+            details: [
+                'aksi' => $validated['aksi'] ?? 'konfirmasi_sla',
+                'alasan_keterlambatan' => $validated['alasan_keterlambatan'] ?? null,
+                'komitmen_penyelesaian' => $validated['komitmen_penyelesaian'] ?? null,
+            ]
+        );
 
         return redirect()->route('kasi.dashboard')
             ->with('success', "Konfirmasi tindak lanjut untuk {$permohonan->nomor_permohonan} berhasil disimpan.");

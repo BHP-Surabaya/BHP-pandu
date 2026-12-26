@@ -8,6 +8,9 @@ use App\Models\Permohonan;
 use App\Models\Pewasiat;
 use App\Models\Voucher;
 use App\Services\AuditLogger;
+use App\Services\JadwalPembukaanService;
+use App\Services\WorkingDaySlaService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +25,9 @@ class PermohonanWasiatController extends Controller
      */
     public function index(): View
     {
-        $permohonans = Permohonan::with(['pewasiat', 'voucher'])
+        WorkingDaySlaService::syncOverdueBendaharaVouchers();
+
+        $permohonans = Permohonan::with(['pewasiat', 'voucher', 'sidangRoom'])
             ->where('user_id', auth()->id())
             ->latest()
             ->paginate(10);
@@ -36,7 +41,15 @@ class PermohonanWasiatController extends Controller
             ->latest()
             ->get();
 
-        return view('permohonan.index', compact('permohonans', 'pnbpReminders'));
+        $permohonanPerluJadwal = Permohonan::with('pewasiat')
+            ->where('user_id', auth()->id())
+            ->where('status', 'proses_muda')
+            ->whereNull('jadwal_pembukaan')
+            ->where('dokumen_terkunci', false)
+            ->latest()
+            ->get();
+
+        return view('permohonan.index', compact('permohonans', 'pnbpReminders', 'permohonanPerluJadwal'));
     }
 
     /**
@@ -422,6 +435,138 @@ class PermohonanWasiatController extends Controller
 
         return redirect()->route('permohonan.index')
             ->with('status', "Foto bukti bayar untuk permohonan {$permohonan->nomor_permohonan} berhasil diunggah.");
+    }
+
+    /**
+     * Tampilkan kalender interaktif bagi pemohon untuk memilih jadwal pembukaan wasiat.
+     */
+    public function jadwal(Permohonan $permohonan): View|RedirectResponse
+    {
+        abort_unless($permohonan->user_id === auth()->id(), 403);
+
+        if (! $permohonan->canPemohonChooseSchedule() && $permohonan->jadwal_pembukaan === null) {
+            return redirect()->route('permohonan.index')
+                ->with('error', 'Pemilihan jadwal hanya tersedia setelah berkas permohonan diverifikasi oleh Kurator Muda.');
+        }
+
+        $permohonan->load(['pewasiat', 'voucher']);
+
+        $tz = (string) config('app.timezone', 'Asia/Jakarta');
+        $verifiedAt = JadwalPembukaanService::mudaVerifiedAt($permohonan);
+        $earliestDate = JadwalPembukaanService::earliestSelectableDate($permohonan);
+        $latestDate = JadwalPembukaanService::latestSelectableDate($permohonan);
+        $slaDeadline = WorkingDaySlaService::computeKasiSla($permohonan)['deadline'];
+        $bookedDates = JadwalPembukaanService::bookedDatesMap($permohonan->id);
+        $timeSlots = JadwalPembukaanService::availableTimeSlots();
+        $canEdit = $permohonan->canPemohonChooseSchedule();
+
+        $currentSelectedDate = $permohonan->jadwal_pembukaan
+            ? $permohonan->jadwal_pembukaan->copy()->setTimezone($tz)->format('Y-m-d')
+            : null;
+        $currentSelectedTime = $permohonan->jadwal_pembukaan
+            ? $permohonan->jadwal_pembukaan->copy()->setTimezone($tz)->format('H:i')
+            : '10:00';
+
+        if (! in_array($currentSelectedTime, $timeSlots, true)) {
+            $currentSelectedTime = '10:00';
+        }
+
+        return view('permohonan.jadwal', [
+            'permohonan' => $permohonan,
+            'verifiedAt' => $verifiedAt,
+            'earliestDate' => $earliestDate,
+            'latestDate' => $latestDate,
+            'slaDeadline' => $slaDeadline,
+            'bookedDates' => $bookedDates,
+            'timeSlots' => $timeSlots,
+            'canEdit' => $canEdit,
+            'currentSelectedDate' => $currentSelectedDate,
+            'currentSelectedTime' => $currentSelectedTime,
+        ]);
+    }
+
+    /**
+     * Simpan jadwal pembukaan wasiat yang dipilih pemohon pada kalender.
+     */
+    public function storeJadwal(Request $request, Permohonan $permohonan): RedirectResponse
+    {
+        abort_unless($permohonan->user_id === auth()->id(), 403);
+
+        if (! $permohonan->canPemohonChooseSchedule()) {
+            return redirect()->route('permohonan.index')
+                ->with('error', 'Jadwal permohonan ini belum dibuka atau sudah dikunci oleh verifikator.');
+        }
+
+        $timeSlots = JadwalPembukaanService::availableTimeSlots();
+
+        $validated = $request->validate([
+            'tanggal_jadwal' => ['required', 'date_format:Y-m-d'],
+            'waktu_jadwal' => ['required', 'string', Rule::in($timeSlots)],
+        ], [
+            'tanggal_jadwal.required' => 'Silakan pilih tanggal yang tersedia pada kalender.',
+            'tanggal_jadwal.date_format' => 'Format tanggal jadwal tidak valid.',
+            'waktu_jadwal.required' => 'Silakan pilih jam pelaksanaan pembukaan wasiat.',
+            'waktu_jadwal.in' => 'Pilihan jam pelaksanaan tidak valid.',
+        ]);
+
+        $dateCheck = JadwalPembukaanService::validateSelectedDate($permohonan, $validated['tanggal_jadwal']);
+        if (! $dateCheck['valid']) {
+            return back()
+                ->withErrors(['tanggal_jadwal' => $dateCheck['message']])
+                ->withInput();
+        }
+
+        $tz = (string) config('app.timezone', 'Asia/Jakarta');
+        $scheduledAt = Carbon::createFromFormat(
+            'Y-m-d H:i',
+            "{$validated['tanggal_jadwal']} {$validated['waktu_jadwal']}",
+            $tz
+        );
+
+        $conflict = false;
+
+        DB::transaction(function () use ($permohonan, $validated, $scheduledAt, &$conflict): void {
+            if (JadwalPembukaanService::isDateBooked($validated['tanggal_jadwal'], $permohonan->id)) {
+                $conflict = true;
+
+                return;
+            }
+
+            $penjadwalan = $permohonan->data_penjadwalan ?? [];
+            $penjadwalan['jadwal_dipilih_pemohon_at'] = now()->toIso8601String();
+            $penjadwalan['jadwal_dipilih_pemohon_tanggal'] = $scheduledAt->copy()->locale('id')->translatedFormat('l, d F Y');
+            $penjadwalan['jadwal_dipilih_pemohon_waktu'] = $scheduledAt->format('H.i').' WIB';
+
+            $permohonan->update([
+                'jadwal_pembukaan' => $scheduledAt,
+                'tempat_pembukaan' => $permohonan->tempat_pembukaan ?: JadwalPembukaanService::DEFAULT_LOCATION,
+                'data_penjadwalan' => $penjadwalan,
+            ]);
+        });
+
+        if ($conflict) {
+            return back()
+                ->withErrors(['tanggal_jadwal' => 'Tanggal tersebut baru saja dibooking pemohon lain. Silakan pilih tanggal kosong lainnya di kalender.'])
+                ->withInput();
+        }
+
+        $user = $request->user();
+        $formattedLabel = $scheduledAt->copy()->locale('id')->translatedFormat('l, d F Y').', '.$scheduledAt->format('H.i').' WIB';
+
+        AuditLogger::log(
+            action: 'pilih_jadwal_pemohon',
+            permohonan: $permohonan,
+            description: "Pemohon {$user->name} memilih jadwal pembukaan wasiat untuk {$permohonan->nomor_permohonan} pada {$formattedLabel}.",
+            resource: $permohonan,
+            details: [
+                'tanggal_jadwal' => $validated['tanggal_jadwal'],
+                'waktu_jadwal' => $validated['waktu_jadwal'],
+                'jadwal_pembukaan' => $scheduledAt->toIso8601String(),
+            ]
+        );
+
+        return redirect()->route('permohonan.index')
+            ->with('status', "Jadwal pembukaan wasiat untuk {$permohonan->nomor_permohonan} berhasil disimpan ({$formattedLabel}) dan diteruskan ke dashboard penjadwalan BHP.");
     }
 
     /**

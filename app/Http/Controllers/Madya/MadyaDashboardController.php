@@ -8,6 +8,7 @@ use App\Models\Dokumen;
 use App\Models\Permohonan;
 use App\Services\AuditLogger;
 use App\Services\VerifikasiChecklistService;
+use App\Services\WorkingDaySlaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,7 +44,7 @@ class MadyaDashboardController extends Controller
     {
         $search = trim((string) $request->input('search', ''));
 
-        $query = Permohonan::with(['user', 'pewasiat', 'dokumens'])
+        $query = Permohonan::with(['user', 'pewasiat', 'dokumens', 'voucher', 'sidangRoom', 'sidangRecordings'])
             ->whereIn('status', ['proses_madya', 'proses_muda', 'disetujui_pertama'])
             ->latest();
 
@@ -60,8 +61,36 @@ class MadyaDashboardController extends Controller
         $layananList = $permohonans->map(function (Permohonan $item) {
             $dokumenList = $this->mapDokumenList($item);
             $jadwal = $item->jadwal_pembukaan;
-            $hariBerjalan = max(1, (int) ($item->created_at?->diffInDays(now()) ?? 0) + 1);
-            $sisaHari = max(0, 14 - $hariBerjalan);
+            $penjadwalan = $item->data_penjadwalan ?? [];
+            $jadwalBaruTanggal = $penjadwalan['jadwal_baru_hari_tanggal'] ?? null;
+            $jadwalBaruWaktu = $penjadwalan['jadwal_baru_waktu'] ?? null;
+            $keputusanJadwal = $penjadwalan['keputusan_jadwal'] ?? null;
+            $hasJadwal = $jadwal !== null || ! empty($jadwalBaruTanggal);
+
+            $jadwalPembukaanLabel = ! empty($jadwalBaruTanggal)
+                ? $jadwalBaruTanggal
+                : ($jadwal ? $jadwal->copy()->locale('id')->translatedFormat('l, d F Y') : 'Belum dipilih pemohon');
+            $waktuPembukaanLabel = ! empty($jadwalBaruWaktu)
+                ? $jadwalBaruWaktu
+                : ($jadwal ? $jadwal->format('H.i').' WIB' : 'Menunggu kalender pemohon');
+
+            if ($keputusanJadwal === 'perubahan' && ! empty($jadwalBaruTanggal)) {
+                $jadwalStatusLabel = 'Perubahan Jadwal';
+                $jadwalStatusLevel = 'info';
+            } elseif ($keputusanJadwal === 'disetujui') {
+                $jadwalStatusLabel = 'Jadwal Disetujui';
+                $jadwalStatusLevel = 'success';
+            } elseif ($jadwal !== null) {
+                $jadwalStatusLabel = 'Dipilih Pemohon';
+                $jadwalStatusLevel = 'info';
+            } else {
+                $jadwalStatusLabel = 'Menunggu Pemohon';
+                $jadwalStatusLevel = 'warning';
+            }
+
+            $sla = WorkingDaySlaService::computeKasiSla($item);
+            $hariBerjalan = $sla['sla_hari_berjalan'];
+            $sisaHari = $sla['sla_hari_tersisa'];
             $ba = $item->data_berita_acara ?? [];
             $hasBa = ! empty($item->nomor_berita_acara) || ! empty($ba['nomor_ba']);
 
@@ -79,18 +108,23 @@ class MadyaDashboardController extends Controller
                 'nama_pewasiat' => $item->pewasiat?->nama_lengkap ?? 'Pewasiat',
                 'tanggal_masuk' => $item->created_at?->translatedFormat('d M Y') ?? now()->translatedFormat('d M Y'),
                 'waktu_masuk' => $item->created_at ? 'Pukul '.$item->created_at->format('H:i') : 'Pukul 10:00',
-                'sla_tanggal' => $item->created_at?->addDays(14)->translatedFormat('d M Y') ?? now()->addDays(14)->translatedFormat('d M Y'),
-                'sla_sisa' => "{$sisaHari} hari tersisa",
-                'sla_progress' => "Hari ke-{$hariBerjalan} dari 14",
-                'sla_badge' => $sisaHari <= 2 ? 'red' : ($sisaHari <= 5 ? 'yellow' : 'purple'),
-                'jadwal_pembukaan' => $jadwal ? $jadwal->translatedFormat('l, d F Y') : 'Menunggu Penetapan',
-                'waktu_pembukaan' => $jadwal ? $jadwal->format('H.i').' WIB' : '-',
+                'sla_tanggal' => $sla['batas_sla'],
+                'sla_sisa' => "{$sisaHari} hari kalender tersisa",
+                'sla_progress' => "Hari ke-{$sla['sla_hari_ke']} dari 14",
+                'sla_badge' => ($sla['is_overdue'] || $sisaHari <= 2) ? 'red' : ($sisaHari <= 5 ? 'yellow' : 'purple'),
+                'has_jadwal' => $hasJadwal,
+                'jadwal_pembukaan' => $jadwalPembukaanLabel,
+                'waktu_pembukaan' => $waktuPembukaanLabel,
+                'jadwal_status_label' => $jadwalStatusLabel,
+                'jadwal_status_level' => $jadwalStatusLevel,
                 'status_layanan' => $item->status_label,
                 'status_ba' => $hasBa ? 'BA Diterbitkan' : 'Draft BA Siap',
                 'nomor_ba' => $item->nomor_berita_acara ?: ($ba['nomor_ba'] ?? '-'),
                 'has_ba' => $hasBa,
                 'dokumen_terkunci' => (bool) ($item->dokumen_terkunci ?? false),
                 'dokumen_count' => $item->dokumens->count(),
+                'recordings_count' => $item->sidangRecordings->where('status', 'ready')->count(),
+                'sidang_room_status' => $item->sidangRoom?->status,
                 'salinan_count' => 2,
                 'petugas_pertama' => $item->diverifikasi_oleh ?? 'JFKK PERTAMA',
                 'petugas_muda' => 'JFKK MUDA',
@@ -444,12 +478,13 @@ class MadyaDashboardController extends Controller
      */
     public function uploadPage(string|int $id): View|RedirectResponse
     {
-        $permohonan = Permohonan::with(['user', 'pewasiat', 'dokumens'])->find($id);
+        $permohonan = Permohonan::with(['user', 'pewasiat', 'dokumens', 'sidangRoom', 'sidangRecordings.recorder'])->find($id);
         if (! $permohonan) {
             return redirect()->route('madya.dashboard')->with('error', 'Layanan tidak ditemukan.');
         }
 
         $dokumens = $permohonan->dokumens;
+        $recordings = $permohonan->sidangRecordings->where('status', 'ready')->values();
         $slots = $this->getDokumenSlots($permohonan);
 
         $uploadedSlotKeys = $dokumens->pluck('jenis_dokumen')->all();
@@ -460,6 +495,7 @@ class MadyaDashboardController extends Controller
         return view('madya.upload', compact(
             'permohonan',
             'dokumens',
+            'recordings',
             'slots',
             'completedRequired',
             'totalRequired'
@@ -506,7 +542,7 @@ class MadyaDashboardController extends Controller
             ],
             [
                 'file_path' => $path,
-                'status' => 'valid',
+                'status' => 'diverifikasi',
             ]
         );
 
@@ -748,6 +784,7 @@ class MadyaDashboardController extends Controller
             'petugas_muda' => 'JFKK MUDA',
             'catatan' => $permohonan->catatan_petugas ?? 'Sampul wasiat tertutup siap dibuka.',
             'dokumen_list' => $dokumenList,
+            'tahap1' => VerifikasiChecklistService::formatTahap1Data($permohonan),
         ];
     }
 

@@ -8,6 +8,7 @@ use App\Models\Pasangan;
 use App\Models\Permohonan;
 use App\Models\Pewasiat;
 use App\Models\User;
+use App\Services\VerifikasiChecklistService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -168,15 +169,17 @@ class MudaDashboardTest extends TestCase
         $response->assertSee('Verifikasi data dan informasi para Ahli Waris');
         $response->assertSeeInOrder([
             'lg:h-[calc(100vh-3.75rem)]',
-            'grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch shrink-0',
+            'lg:grid-cols-12',
+            'lg:col-span-7',
             'Data Input Pemohon',
+            'lg:h-[380px]',
             'Dokumen Persyaratan',
-            'lg:h-[clamp(295px,40vh,410px)]',
             'Verifikasi Data Input dan Persyaratan',
             'lg:flex-1 lg:min-h-0 lg:overflow-y-auto',
+            'lg:col-span-5',
         ], false);
         $response->assertSee('Kirim Permintaan Perbaikan ke Pemohon');
-        $response->assertSee('Lolos Semua (Iya) — Lanjutkan ke Penjadwalan / Madya');
+        $response->assertSee('Setujui Verifikasi Pertama dan Lanjutkan ke Penjadwalan');
         $response->assertSee('<input type="hidden" name="status"', false);
         $response->assertDontSee('Hasil Telaah Persyaratan');
         $response->assertDontSee('Setujui Persyaratan Dokumen');
@@ -282,7 +285,8 @@ class MudaDashboardTest extends TestCase
         $response = $this->actingAs($muda)->get(route('muda.verifikasi.show', ['id' => $permohonan->id]));
 
         $response->assertOk();
-        $response->assertSee('<iframe :src="currentDoc.url"', false);
+        $response->assertSee('<iframe :src="currentDocPreviewUrl"', false);
+        $response->assertSee('#navpanes=0&view=FitH', false);
         $response->assertSee(route('secure.dokumen.show', $dokumen->id));
         $response->assertDontSee('Drs. H. Hendro, M.Si');
         $response->assertDontSee('Integritas Berkas Valid');
@@ -406,5 +410,58 @@ class MudaDashboardTest extends TestCase
 
         // Also ensure Dokumen record created with surat_kuasa_khusus didn't overwrite unrelated doc types
         $this->assertNotNull(Dokumen::where('permohonan_id', $permohonan->id)->where('jenis_dokumen', 'surat_kuasa_khusus')->first());
+    }
+
+    public function test_muda_verifikasi_checklist_defaults_all_13_items_to_iya_and_allows_tidak_override_with_comment(): void
+    {
+        $muda = $this->createKuratorMudaUser();
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon);
+
+        $response = $this->actingAs($muda)->get(route('muda.verifikasi.show', ['id' => $permohonan->id]));
+
+        $response->assertOk();
+        $response->assertSee('>13</span><span>/13</span>', false);
+        foreach (array_keys(VerifikasiChecklistService::flatItems()) as $key) {
+            $response->assertSee("\\u0022{$key}\\u0022:\\u0022iya\\u0022", false);
+        }
+
+        // Jika Kurator Muda memilih Tidak pada satu poin tanpa komentar -> validasi menolak
+        $allIyaPayload = array_fill_keys(array_keys(VerifikasiChecklistService::flatItems()), 'iya');
+        $allIyaPayload['p_2_b'] = 'tidak';
+
+        $this->from(route('muda.verifikasi.show', ['id' => $permohonan->id]))
+            ->actingAs($muda)
+            ->post(route('muda.tindak-lanjut', ['id' => $permohonan->id]), array_merge($allIyaPayload, [
+                'status' => 'revisi',
+                'perbaikan' => ['p_2_b' => ''],
+            ]))
+            ->assertRedirect(route('muda.verifikasi.show', ['id' => $permohonan->id]))
+            ->assertSessionHasErrors('perbaikan.p_2_b');
+
+        // Jika diisi komentar perbaikan -> berhasil dikembalikan ke pemohon
+        $this->actingAs($muda)
+            ->post(route('muda.tindak-lanjut', ['id' => $permohonan->id]), array_merge($allIyaPayload, [
+                'status' => 'revisi',
+                'perbaikan' => ['p_2_b' => 'Ejaan nama pewasiat pada KTP berbeda dengan akta kematian.'],
+            ]))
+            ->assertRedirect(route('muda.dashboard'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('revisi', $permohonan->fresh()->status);
+        $this->assertStringContainsString('Ejaan nama pewasiat pada KTP berbeda dengan akta kematian.', (string) $permohonan->fresh()->catatan_revisi);
+    }
+
+    public function test_muda_dashboard_tables_display_nama_pewasiat_column(): void
+    {
+        $muda = $this->createKuratorMudaUser();
+        $pemohon = $this->createPemohonUser();
+        $this->createPermohonan($pemohon);
+
+        $response = $this->actingAs($muda)->get(route('muda.dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('NAMA PEWASIAT');
+        $response->assertSee('Drs. Bambang Mahendra');
     }
 }

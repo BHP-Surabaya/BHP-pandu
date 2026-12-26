@@ -133,27 +133,28 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse min-w-[880px]">
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left border-collapse min-w-[960px]">
                     <thead>
-                        <tr class="border-b border-gray-100 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                        <tr class="border-b border-gray-200 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                             <th scope="col" class="py-3 px-3 w-12 text-center">NO.</th>
                             <th scope="col" class="py-3 px-4">NOMOR &amp; JENIS LAYANAN</th>
                             <th scope="col" class="py-3 px-4">NAMA PEMOHON</th>
+                            <th scope="col" class="py-3 px-4">NAMA PEWASIAT</th>
                             <th scope="col" class="py-3 px-4">TANGGAL MASUK</th>
                             <th scope="col" class="py-3 px-4">VERIFIKASI PERTAMA</th>
                             <th scope="col" class="py-3 px-4">BATAS STANDAR WAKTU LAYANAN</th>
                             <th scope="col" class="py-3 px-4 text-right">AKSI</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-50 text-xs">
+                    <tbody class="divide-y divide-gray-100 text-xs">
                         @forelse ($verifikasiList as $item)
                             <tr class="hover:bg-gray-50/50 transition"
                                 x-show="!searchLayanan || {{ Js::from(strtolower($item['nomor_layanan'].' '.$item['nama_pemohon'].' '.$item['jenis_layanan'].' '.$item['nama_pewasiat'])) }}.includes(searchLayanan.toLowerCase())">
-                                <td class="py-4 px-3 text-center font-mono text-gray-400">
+                                <td class="py-3.5 px-3 text-center font-mono text-gray-400">
                                     {{ sprintf('%02d', $loop->iteration) }}
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-4 whitespace-nowrap">
                                     <span class="text-xs sm:text-sm font-bold text-[#1d68d8] block font-mono">
                                         {{ $item['nomor_layanan'] }}
                                     </span>
@@ -161,25 +162,25 @@
                                         {{ $item['jenis_layanan'] }}
                                     </span>
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-4 whitespace-nowrap">
                                     <div class="flex items-center gap-2.5">
                                         <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-blue-50 text-[#1d68d8] text-[11px] font-extrabold shrink-0 border border-blue-100">
                                             {{ $item['pemohon_initials'] ?? 'PM' }}
                                         </span>
-                                        <div>
-                                            <span class="font-bold text-gray-900 text-xs sm:text-sm block">{{ $item['nama_pemohon'] }}</span>
-                                            <span class="text-[11px] text-gray-400 block">{{ $item['nama_pewasiat'] }}</span>
-                                        </div>
+                                        <span class="font-bold text-gray-900 text-xs sm:text-sm">{{ $item['nama_pemohon'] }}</span>
                                     </div>
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap text-gray-700 font-medium">
+                                <td class="py-3.5 px-4 font-semibold text-[#1e1b4b] text-xs">
+                                    {{ $item['nama_pewasiat'] ?? '-' }}
+                                </td>
+                                <td class="py-3.5 px-4 whitespace-nowrap text-gray-700 font-medium">
                                     {{ $item['tanggal_masuk'] }}
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-4 whitespace-nowrap">
                                     <span class="font-semibold text-gray-800 block">{{ $item['tanggal_verifikasi_pertama'] }}</span>
                                     <span class="text-[11px] text-gray-400 block mt-0.5">{{ $item['petugas_pertama'] ?? 'Kurator Pertama' }}</span>
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-4 whitespace-nowrap">
                                     <span class="text-xs font-bold text-gray-800 block">{{ $item['batas_sla'] }}</span>
                                     <div class="flex items-center gap-1.5 mt-0.5">
                                         <span class="w-2 h-2 rounded-full inline-block shrink-0 {{ ($item['sla_level'] ?? '') === 'danger' ? 'bg-red-500' : (($item['sla_level'] ?? '') === 'warning' ? 'bg-amber-500' : 'bg-emerald-500') }}"></span>
@@ -187,7 +188,7 @@
                                         <span class="text-[11px] text-gray-400">Hari ke-{{ $item['sla_hari_ke'] }} dari {{ $item['sla_total_hari'] }}</span>
                                     </div>
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap text-right">
+                                <td class="py-3.5 px-4 whitespace-nowrap text-right">
                                     <a href="{{ route('muda.verifikasi.show', $item['id']) }}"
                                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 bg-white hover:bg-blue-50 hover:border-[#1d68d8] hover:text-[#1d68d8] text-gray-700 text-xs font-semibold shadow-2xs transition active:scale-95">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -199,7 +200,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="py-12 text-center text-xs text-gray-400 font-medium">
+                                <td colspan="8" class="py-12 text-center text-xs text-gray-400 font-medium">
                                     Belum ada berkas dari Fungsional Pertama yang perlu ditelaah saat ini.
                                 </td>
                             </tr>
@@ -244,29 +245,30 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse min-w-[920px]">
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left border-collapse min-w-[1020px]">
                     <thead>
-                        <tr class="border-b border-gray-100 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                        <tr class="border-b border-gray-200 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                             <th scope="col" class="py-3 px-3 w-12 text-center">NO.</th>
-                            <th scope="col" class="py-3 px-4">NOMOR LAYANAN</th>
-                            <th scope="col" class="py-3 px-4">NAMA PEMOHON</th>
-                            <th scope="col" class="py-3 px-4">BATAS STANDAR WAKTU LAYANAN</th>
-                            <th scope="col" class="py-3 px-4">JADWAL PEMOHON</th>
-                            <th scope="col" class="py-3 px-4">NO. TELEPON</th>
-                            <th scope="col" class="py-3 px-4 text-left">STATUS &amp; AKSI</th>
+                            <th scope="col" class="py-3 px-3.5">NOMOR LAYANAN</th>
+                            <th scope="col" class="py-3 px-3.5">NAMA PEMOHON</th>
+                            <th scope="col" class="py-3 px-3.5">NAMA PEWASIAT</th>
+                            <th scope="col" class="py-3 px-3.5">BATAS STANDAR WAKTU LAYANAN</th>
+                            <th scope="col" class="py-3 px-3.5">JADWAL PEMOHON</th>
+                            <th scope="col" class="py-3 px-3.5">NO. TELEPON</th>
+                            <th scope="col" class="py-3 px-3.5 text-left">STATUS &amp; AKSI</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-50 text-xs">
+                    <tbody class="divide-y divide-gray-100 text-xs">
                         @forelse ($jadwalList as $item)
                             <tr class="hover:bg-gray-50/50 transition group"
-                                x-show="!searchLayanan || {{ Js::from(strtolower($item['nomor_layanan'].' '.$item['nomor_register_pembukaan'].' '.$item['nama_pemohon'].' '.$item['jenis_layanan'])) }}.includes(searchLayanan.toLowerCase())">
+                                x-show="!searchLayanan || {{ Js::from(strtolower($item['nomor_layanan'].' '.$item['nomor_register_pembukaan'].' '.$item['nama_pemohon'].' '.($item['nama_pewasiat'] ?? '').' '.$item['jenis_layanan'])) }}.includes(searchLayanan.toLowerCase())">
 
-                                <td class="py-4 px-3 text-center font-mono text-gray-400">
+                                <td class="py-3.5 px-3 text-center font-mono text-gray-400">
                                     {{ sprintf('%02d', $loop->iteration) }}
                                 </td>
 
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-3.5 whitespace-nowrap">
                                     <a href="{{ route('muda.jadwal.show', $item['id']) }}"
                                        class="text-xs sm:text-sm font-bold text-[#1d68d8] block font-mono hover:underline">
                                         {{ $item['nomor_layanan'] }}
@@ -276,11 +278,15 @@
                                     </span>
                                 </td>
 
-                                <td class="py-4 px-4 whitespace-nowrap font-bold text-gray-900 text-xs sm:text-sm">
+                                <td class="py-3.5 px-3.5 whitespace-nowrap font-bold text-gray-900 text-xs sm:text-sm">
                                     {{ $item['nama_pemohon'] }}
                                 </td>
 
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-3.5 font-semibold text-[#1e1b4b] text-xs">
+                                    {{ $item['nama_pewasiat'] ?? '-' }}
+                                </td>
+
+                                <td class="py-3.5 px-3.5 whitespace-nowrap">
                                     <span class="text-xs font-bold text-gray-800 block">
                                         {{ $item['batas_sla'] }}
                                     </span>
@@ -291,7 +297,7 @@
                                     </div>
                                 </td>
 
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-3.5 whitespace-nowrap">
                                     <span class="text-xs font-bold text-gray-800 block">
                                         {{ $item['jadwal_pemohon_tanggal'] }}
                                     </span>
@@ -300,11 +306,11 @@
                                     </span>
                                 </td>
 
-                                <td class="py-4 px-4 whitespace-nowrap font-mono text-gray-700 text-xs">
+                                <td class="py-3.5 px-3.5 whitespace-nowrap font-mono text-gray-700 text-xs">
                                     {{ $item['nomor_telepon'] }}
                                 </td>
 
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-3.5 whitespace-nowrap">
                                     <div class="flex flex-col gap-2 items-start">
                                         @if (($item['status_level'] ?? '') === 'success')
                                             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -336,7 +342,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="py-12 text-center text-xs text-gray-400 font-medium">
+                                <td colspan="8" class="py-12 text-center text-xs text-gray-400 font-medium">
                                     Tidak ada jadwal pembukaan wasiat yang menunggu tindak lanjut saat ini.
                                 </td>
                             </tr>
@@ -381,28 +387,29 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse min-w-[980px]">
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left border-collapse min-w-[1060px]">
                     <thead>
-                        <tr class="border-b border-gray-100 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                        <tr class="border-b border-gray-200 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                             <th scope="col" class="py-3 px-3 w-16 text-center">NO. URUT</th>
-                            <th scope="col" class="py-3 px-4">NOMOR LAYANAN</th>
-                            <th scope="col" class="py-3 px-4">JENIS LAYANAN</th>
-                            <th scope="col" class="py-3 px-4">NAMA PEMOHON</th>
-                            <th scope="col" class="py-3 px-4">TANGGAL MASUK</th>
-                            <th scope="col" class="py-3 px-4">JADWAL PEMBUKAAN</th>
-                            <th scope="col" class="py-3 px-4">STANDAR WAKTU LAYANAN</th>
-                            <th scope="col" class="py-3 px-4 text-right">DAFTAR HADIR</th>
+                            <th scope="col" class="py-3 px-3.5">NOMOR LAYANAN</th>
+                            <th scope="col" class="py-3 px-3.5">JENIS LAYANAN</th>
+                            <th scope="col" class="py-3 px-3.5">NAMA PEMOHON</th>
+                            <th scope="col" class="py-3 px-3.5">NAMA PEWASIAT</th>
+                            <th scope="col" class="py-3 px-3.5">TANGGAL MASUK</th>
+                            <th scope="col" class="py-3 px-3.5">JADWAL PEMBUKAAN</th>
+                            <th scope="col" class="py-3 px-3.5">STANDAR WAKTU LAYANAN</th>
+                            <th scope="col" class="py-3 px-3.5 text-right">DAFTAR HADIR</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-50 text-xs">
+                    <tbody class="divide-y divide-gray-100 text-xs">
                         @forelse ($daftarHadirList as $item)
                             <tr class="hover:bg-gray-50/50 transition"
-                                x-show="!searchLayanan || {{ Js::from(strtolower($item['nomor_layanan'].' '.$item['nomor_register_pembukaan'].' '.$item['nama_pemohon'].' '.$item['detail_layanan'])) }}.includes(searchLayanan.toLowerCase())">
-                                <td class="py-4 px-3 text-center font-mono text-gray-400">
+                                x-show="!searchLayanan || {{ Js::from(strtolower($item['nomor_layanan'].' '.$item['nomor_register_pembukaan'].' '.$item['nama_pemohon'].' '.($item['nama_pewasiat'] ?? '').' '.$item['detail_layanan'])) }}.includes(searchLayanan.toLowerCase())">
+                                <td class="py-3.5 px-3 text-center font-mono text-gray-400">
                                     {{ sprintf('%02d', $loop->iteration) }}
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-3.5 whitespace-nowrap">
                                     <span class="text-xs sm:text-sm font-bold text-[#0c2a55] block">
                                         {{ $item['nomor_register_pembukaan'] }}
                                     </span>
@@ -410,21 +417,24 @@
                                         {{ $item['nomor_layanan'] }}
                                     </span>
                                 </td>
-                                <td class="py-4 px-4 text-gray-700 font-medium">
+                                <td class="py-3.5 px-3.5 text-gray-700 font-medium">
                                     {{ $item['detail_layanan'] }}
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-3.5 whitespace-nowrap">
                                     <span class="font-bold text-gray-900 block">{{ $item['nama_pemohon'] }}</span>
                                     <span class="text-[11px] text-gray-400 block mt-0.5">{{ $item['pekerjaan_pemohon'] }}</span>
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap text-gray-700">
+                                <td class="py-3.5 px-3.5 font-semibold text-[#1e1b4b] text-xs">
+                                    {{ $item['nama_pewasiat'] ?? '-' }}
+                                </td>
+                                <td class="py-3.5 px-3.5 whitespace-nowrap text-gray-700">
                                     {{ $item['tanggal_masuk'] }}
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-3.5 whitespace-nowrap">
                                     <span class="font-bold text-gray-800 block">{{ $item['jadwal_pemohon_tanggal'] }}</span>
                                     <span class="text-xs text-gray-500 block mt-0.5">{{ $item['jadwal_pemohon_waktu'] }}</span>
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap">
+                                <td class="py-3.5 px-3.5 whitespace-nowrap">
                                     <span class="text-xs font-bold text-gray-800 block">{{ $item['batas_sla'] }}</span>
                                     <div class="flex items-center gap-1.5 mt-0.5">
                                         <span class="w-2 h-2 rounded-full inline-block shrink-0 {{ ($item['sla_level'] ?? '') === 'danger' ? 'bg-red-500' : (($item['sla_level'] ?? '') === 'warning' ? 'bg-amber-500' : 'bg-emerald-500') }}"></span>
@@ -432,7 +442,7 @@
                                         <span class="text-[11px] text-gray-400">Hari ke-{{ $item['sla_hari_ke'] }} dari {{ $item['sla_total_hari'] }}</span>
                                     </div>
                                 </td>
-                                <td class="py-4 px-4 whitespace-nowrap text-right">
+                                <td class="py-3.5 px-3.5 whitespace-nowrap text-right">
                                     <a href="{{ route('muda.daftar-hadir.show', $item['id']) }}"
                                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 bg-white hover:bg-blue-50 hover:border-[#1d68d8] hover:text-[#1d68d8] text-gray-700 text-xs font-semibold shadow-2xs transition active:scale-95">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -445,7 +455,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="py-12 text-center text-xs text-gray-400 font-medium">
+                                <td colspan="9" class="py-12 text-center text-xs text-gray-400 font-medium">
                                     Belum ada layanan pembukaan wasiat untuk dibuatkan daftar hadir.
                                 </td>
                             </tr>

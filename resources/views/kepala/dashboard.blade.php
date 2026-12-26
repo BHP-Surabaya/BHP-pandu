@@ -3,11 +3,10 @@
         Dashboard Layanan &amp; Atensi Keterlambatan Standar Waktu Layanan - Kepala Balai Harta Peninggalan Surabaya
     </x-slot:title>
 
-    <div class="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-7" x-data="{
+    <div class="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6" x-data="{
         searchLayanan: '',
         filterSla: 'all',
-        filterBulan: '{{ $filterBulan }}',
-        filterTahun: '{{ $filterTahun }}',
+        filterKategori: 'all',
         ringkasanModalOpen: false,
         selectedItem: null,
         arahanInput: '',
@@ -18,11 +17,18 @@
             this.ringkasanModalOpen = true;
         },
 
+        toggleKategori(key) {
+            this.filterKategori = (this.filterKategori === key ? 'all' : key);
+        },
+
         isItemVisible(item) {
             if (this.filterSla === 'terlambat' && item.status_sla !== 'terlambat') {
                 return false;
             }
             if (this.filterSla === 'sesuai' && item.status_sla !== 'sesuai') {
+                return false;
+            }
+            if (this.filterKategori !== 'all' && item.kategori_key !== this.filterKategori) {
                 return false;
             }
             if (this.searchLayanan.trim() !== '') {
@@ -43,27 +49,37 @@
                     Dashboard Layanan &amp; Atensi Standar Waktu Layanan
                 </h1>
                 <p class="text-xs sm:text-sm text-gray-500 mt-1">
-                    Portal Eksekutif Kepala Balai Harta Peninggalan (BHP) Surabaya.
+                    Portal Eksekutif Kepala Balai Harta Peninggalan (BHP) Surabaya — data real-time sesuai permohonan masuk.
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5">
+            <form method="GET" action="{{ route('kepala.dashboard') }}" class="flex flex-wrap items-center gap-2.5">
+                @php
+                    $bulanNames = [
+                        '1' => 'Januari', '2' => 'Februari', '3' => 'Maret', '4' => 'April',
+                        '5' => 'Mei', '6' => 'Juni', '7' => 'Juli', '8' => 'Agustus',
+                        '9' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
+                    ];
+                @endphp
                 <!-- Filter Bulan -->
                 <div class="flex items-center gap-1.5 bg-white border border-gray-200 rounded-xl px-3 py-1.5 shadow-2xs text-xs font-semibold text-gray-700">
                     <span class="text-gray-400 font-normal">Bulan:</span>
-                    <select x-model="filterBulan" class="bg-transparent border-none text-xs font-semibold text-gray-800 focus:ring-0 cursor-pointer p-0">
-                        <option value="all">Semua Bulan (Jan-Des)</option>
-                        <option value="10">Oktober 2026</option>
-                        <option value="11">November 2026</option>
+                    <select name="bulan" onchange="this.form.submit()" class="bg-transparent border-none text-xs font-semibold text-gray-800 focus:ring-0 cursor-pointer p-0 pr-5">
+                        <option value="all" @selected($filterBulan === 'all')>Semua Bulan</option>
+                        @foreach ($bulanNames as $num => $label)
+                            <option value="{{ $num }}" @selected((string) $filterBulan === (string) $num)>{{ $label }}</option>
+                        @endforeach
                     </select>
                 </div>
 
                 <!-- Filter Tahun -->
                 <div class="flex items-center gap-1.5 bg-white border border-gray-200 rounded-xl px-3 py-1.5 shadow-2xs text-xs font-semibold text-gray-700">
                     <span class="text-gray-400 font-normal">Tahun:</span>
-                    <select x-model="filterTahun" class="bg-transparent border-none text-xs font-semibold text-gray-800 focus:ring-0 cursor-pointer p-0">
-                        <option value="2026">2026</option>
-                        <option value="2025">2025</option>
+                    <select name="tahun" onchange="this.form.submit()" class="bg-transparent border-none text-xs font-semibold text-gray-800 focus:ring-0 cursor-pointer p-0 pr-5">
+                        <option value="all" @selected($filterTahun === 'all')>Semua Tahun</option>
+                        @foreach ($availableYears ?? [2026, 2025] as $yr)
+                            <option value="{{ $yr }}" @selected((string) $filterTahun === (string) $yr)>{{ $yr }}</option>
+                        @endforeach
                     </select>
                 </div>
 
@@ -75,7 +91,7 @@
                     </svg>
                     <span>Tindak Lanjut ({{ $stats['layanan_terlambat'] }})</span>
                 </a>
-            </div>
+            </form>
         </div>
 
         <!-- Flash Message Notification -->
@@ -94,145 +110,132 @@
         @endif
 
         <!-- ======================================================== -->
-        <!-- KARTU RINGKASAN REKAPITULASI LAYANAN & SLA (MODEL SEJAJAR PERSIS KASI) -->
+        <!-- RINGKASAN TOTAL LAYANAN & PERINCIAN PER JENIS LAYANAN    -->
         <!-- ======================================================== -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-            <!-- Card 1: Total Layanan -->
-            <div class="bg-white rounded-2xl border border-gray-100 p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:border-blue-200 hover:-translate-y-0.5 transition-all duration-200 group flex items-center gap-3.5 sm:gap-4">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-blue-50 text-blue-600 border border-blue-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
-                    </svg>
-                </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
-                        {{ $stats['total_layanan'] }}
-                    </span>
-                    <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
-                            Total Layanan
-                        </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-blue-600 leading-snug truncate">
-                            10 Jenis Publik
-                        </span>
-                    </div>
-                </div>
-            </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <!-- Kartu Utama Total Layanan Masuk -->
+            <button type="button"
+                    @click="filterKategori = 'all'; filterSla = 'all'"
+                    class="lg:col-span-4 text-left relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0b2e66] via-[#0c2a55] to-[#133b7a] text-white p-6 shadow-md border border-blue-900/50 cursor-pointer flex flex-col justify-center gap-2 transition hover:brightness-105">
+                <div class="absolute inset-0 bg-cover bg-right-bottom opacity-20 pointer-events-none"
+                     style="background-image: url('{{ asset('images/bg-dashboard-hero.png') }}');"></div>
 
-            <!-- Card 2: Pendaftaran Wasiat Tercatat -->
-            <div class="bg-white rounded-2xl border border-gray-100 p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:border-sky-200 hover:-translate-y-0.5 transition-all duration-200 group flex items-center gap-3.5 sm:gap-4">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-sky-50 text-sky-600 border border-sky-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                    </svg>
-                </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
-                        {{ $stats['pendaftaran_wasiat'] }}
+                <div class="relative z-10 space-y-2">
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-blue-200">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        RINGKASAN TOTAL LAYANAN MASUK
                     </span>
-                    <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
-                            Wasiat Tercatat
+                    <div class="flex items-center gap-4 pt-1">
+                        <span class="text-5xl sm:text-6xl font-black tracking-tight leading-none text-white shrink-0">
+                            {{ $stats['total_layanan'] }}
                         </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-sky-600 leading-snug truncate">
-                            Registrasi Notaris
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Card 3: Pembukaan Wasiat Tertutup -->
-            <div class="bg-white rounded-2xl border border-gray-100 p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:border-purple-200 hover:-translate-y-0.5 transition-all duration-200 group flex items-center gap-3.5 sm:gap-4">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-purple-50 text-purple-600 border border-purple-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-                    </svg>
-                </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
-                        {{ $stats['pembukaan_wasiat'] }}
-                    </span>
-                    <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
-                            Wasiat Tertutup
-                        </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-purple-600 leading-snug truncate">
-                            Sidang Pembukaan
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Card 4: Harta Kurator -->
-            <div class="bg-white rounded-2xl border border-gray-100 p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:border-teal-200 hover:-translate-y-0.5 transition-all duration-200 group flex items-center gap-3.5 sm:gap-4">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-teal-50 text-teal-600 border border-teal-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.333A48.42 48.42 0 0012 9.75c-2.551 0-5.056.2-7.5.583V21" />
-                    </svg>
-                </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
-                        {{ $stats['harta_tidak_hadir'] + $stats['harta_tidak_terurus'] }}
-                    </span>
-                    <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
-                            Harta Kurator
-                        </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-teal-600 leading-snug truncate">
-                            Afwezigheid &amp; Boedel
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Card 5: Kepailitan & UPK -->
-            <div class="bg-white rounded-2xl border border-gray-100 p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:border-indigo-200 hover:-translate-y-0.5 transition-all duration-200 group flex items-center gap-3.5 sm:gap-4">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" />
-                    </svg>
-                </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-gray-900 leading-none shrink-0 tracking-tight">
-                        {{ $stats['kepailitan'] + $stats['uang_pihak_ketiga'] }}
-                    </span>
-                    <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-xs sm:text-sm font-bold text-gray-800 leading-snug truncate">
-                            Kepailitan &amp; UPK
-                        </span>
-                        <span class="text-[11px] sm:text-xs font-semibold text-indigo-600 leading-snug truncate">
-                            Konsinyasi &amp; Pailit
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Card 6: SLA Terlambat (Warning Red) -->
-            <div @click="filterSla = (filterSla === 'terlambat' ? 'all' : 'terlambat')" 
-                 class="bg-white rounded-2xl border border-rose-100 p-4 sm:p-4.5 shadow-xs hover:shadow-md hover:border-rose-300 hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3.5 sm:gap-4">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-rose-50 text-rose-600 border border-rose-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-                    </svg>
-                </div>
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span class="text-3xl sm:text-4xl font-black text-rose-600 leading-none shrink-0 tracking-tight">
-                        {{ $stats['layanan_terlambat'] }}
-                    </span>
-                    <div class="min-w-0 flex flex-col justify-center">
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-xs sm:text-[13px] font-bold text-gray-800 leading-tight">
-                                Standar Waktu Layanan Terlambat
+                        <div class="min-w-0">
+                            <span class="text-base font-bold text-blue-100 block leading-snug">
+                                Total Layanan
                             </span>
-                            <span class="relative flex h-2 w-2 shrink-0">
-                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                                <span class="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+                            <span class="text-xs text-blue-200/80 block mt-0.5 leading-relaxed">
+                                Seluruh permohonan yang masuk di sistem
                             </span>
                         </div>
-                        <span class="text-[11px] sm:text-xs font-bold text-rose-600 leading-snug mt-0.5">
-                            &gt; 14 Hari (Atensi)
-                        </span>
                     </div>
+                </div>
+            </button>
+
+            <!-- Perincian per Jenis Layanan (di samping Total Layanan) -->
+            <div class="lg:col-span-8 flex flex-col gap-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <span class="text-[11px] font-bold uppercase tracking-widest text-gray-500">
+                        Perincian per Jenis Layanan
+                    </span>
+                    <button type="button"
+                            x-show="filterKategori !== 'all'"
+                            x-cloak
+                            @click="filterKategori = 'all'"
+                            class="text-xs font-bold text-[#1d68d8] hover:underline cursor-pointer">
+                        Tampilkan Semua Jenis
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 flex-1">
+                    <!-- Rincian 1: Wasiat Tertutup -->
+                    <button type="button"
+                            @click="toggleKategori('wasiat_tertutup')"
+                            :class="filterKategori === 'wasiat_tertutup' ? 'border-purple-400 ring-2 ring-purple-500/20 bg-purple-50/40' : 'border-gray-200/80 bg-white hover:border-purple-300'"
+                            class="sm:col-span-2 text-left rounded-2xl border p-4 shadow-2xs hover:shadow-sm transition-all cursor-pointer flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 border border-purple-100 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="text-2xl font-black text-gray-900 leading-none block">{{ $stats['pembukaan_wasiat'] }}</span>
+                            <span class="text-xs font-bold text-gray-800 block mt-1 truncate">Wasiat Tertutup</span>
+                        </div>
+                    </button>
+
+                    <!-- Rincian 2: Wasiat Tercatat -->
+                    <button type="button"
+                            @click="toggleKategori('wasiat_tercatat')"
+                            :class="filterKategori === 'wasiat_tercatat' ? 'border-sky-400 ring-2 ring-sky-500/20 bg-sky-50/40' : 'border-gray-200/80 bg-white hover:border-sky-300'"
+                            class="sm:col-span-2 text-left rounded-2xl border p-4 shadow-2xs hover:shadow-sm transition-all cursor-pointer flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="text-2xl font-black text-gray-900 leading-none block">{{ $stats['pendaftaran_wasiat'] }}</span>
+                            <span class="text-xs font-bold text-gray-800 block mt-1 truncate">Wasiat Tercatat</span>
+                        </div>
+                    </button>
+
+                    <!-- Rincian 3: SKHW -->
+                    <button type="button"
+                            @click="toggleKategori('skhw')"
+                            :class="filterKategori === 'skhw' ? 'border-blue-400 ring-2 ring-blue-500/20 bg-blue-50/40' : 'border-gray-200/80 bg-white hover:border-blue-300'"
+                            class="sm:col-span-2 text-left rounded-2xl border p-4 shadow-2xs hover:shadow-sm transition-all cursor-pointer flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="text-2xl font-black text-gray-900 leading-none block">{{ $stats['skhw'] }}</span>
+                            <span class="text-xs font-bold text-gray-800 block mt-1 truncate">SKHW</span>
+                        </div>
+                    </button>
+
+                    <!-- Rincian 4: Harta Kurator -->
+                    <button type="button"
+                            @click="toggleKategori('harta_kurator')"
+                            :class="filterKategori === 'harta_kurator' ? 'border-teal-400 ring-2 ring-teal-500/20 bg-teal-50/40' : 'border-gray-200/80 bg-white hover:border-teal-300'"
+                            class="sm:col-span-3 text-left rounded-2xl border p-4 shadow-2xs hover:shadow-sm transition-all cursor-pointer flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.333A48.42 48.42 0 0012 9.75c-2.551 0-5.056.2-7.5.583V21" />
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="text-2xl font-black text-gray-900 leading-none block">{{ $stats['harta_tidak_hadir'] + $stats['harta_tidak_terurus'] }}</span>
+                            <span class="text-xs font-bold text-gray-800 block mt-1 truncate">Harta Kurator</span>
+                        </div>
+                    </button>
+
+                    <!-- Rincian 5: Kepailitan & UPK -->
+                    <button type="button"
+                            @click="toggleKategori('kepailitan_upk')"
+                            :class="filterKategori === 'kepailitan_upk' ? 'border-indigo-400 ring-2 ring-indigo-500/20 bg-indigo-50/40' : 'border-gray-200/80 bg-white hover:border-indigo-300'"
+                            class="col-span-2 sm:col-span-3 text-left rounded-2xl border p-4 shadow-2xs hover:shadow-sm transition-all cursor-pointer flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" />
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="text-2xl font-black text-gray-900 leading-none block">{{ $stats['kepailitan'] + $stats['uang_pihak_ketiga'] }}</span>
+                            <span class="text-xs font-bold text-gray-800 block mt-1 truncate">Kepailitan &amp; UPK</span>
+                        </div>
+                    </button>
                 </div>
             </div>
         </div>
@@ -249,7 +252,7 @@
                             Daftar Layanan Publik &amp; Pemantauan Standar Waktu Layanan
                         </h2>
                         <span class="inline-flex items-center justify-center px-2.5 py-0.5 text-xs font-bold rounded-full bg-blue-50 text-blue-700 border border-blue-200/60">
-                            Standar 14 Hari Kerja
+                            Standar 14 Hari Kalender
                         </span>
                     </div>
                     <p class="text-xs text-gray-400 mt-1 font-normal">
@@ -317,7 +320,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 text-xs">
-                        @foreach ($layananList as $idx => $item)
+                        @forelse ($layananList as $idx => $item)
                             <tr class="hover:bg-slate-50/70 transition" x-show="isItemVisible({{ Js::from($item) }})">
                                 <!-- No Urut -->
                                 <td class="py-4 px-5 font-bold text-gray-400 text-center">
@@ -387,7 +390,13 @@
                                     </button>
                                 </td>
                             </tr>
-                        @endforeach
+                        @empty
+                            <tr>
+                                <td colspan="7" class="py-12 px-6 text-center text-gray-400">
+                                    Belum ada permohonan layanan yang masuk pada periode terpilih.
+                                </td>
+                            </tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
@@ -459,7 +468,7 @@
                                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                                     </svg>
-                                    <span>Keterlambatan Standar Waktu Layanan (Batas 14 Hari Kerja)</span>
+                                    <span>Keterlambatan Standar Waktu Layanan (Batas 14 Hari Kalender)</span>
                                 </div>
                                 <div class="grid grid-cols-3 gap-2 text-center py-2 bg-white/80 rounded-lg border border-rose-100">
                                     <div>

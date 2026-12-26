@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Petugas;
 
+use App\Models\AhliWaris;
 use App\Models\Dokumen;
+use App\Models\Pasangan;
 use App\Models\Permohonan;
 use App\Models\Pewasiat;
 use App\Models\User;
@@ -151,12 +153,14 @@ class PetugasDashboardTest extends TestCase
         $response->assertSee('Verifikasi data dan informasi para Ahli Waris');
         $response->assertSeeInOrder([
             'lg:h-[calc(100vh-3.75rem)]',
-            'grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch shrink-0',
+            'lg:grid-cols-12',
+            'lg:col-span-7',
             'Data Input Pemohon',
+            'lg:h-[380px]',
             'Dokumen Persyaratan',
-            'lg:h-[clamp(295px,40vh,410px)]',
             'Verifikasi Data Input dan Persyaratan',
             'lg:flex-1 lg:min-h-0 lg:overflow-y-auto',
+            'lg:col-span-5',
         ], false);
         $response->assertSee('Keterangan Perbaikan (Poin 1.a)');
         $response->assertSee('Kirim Permintaan Perbaikan ke Pemohon');
@@ -339,7 +343,8 @@ class PetugasDashboardTest extends TestCase
         $response = $this->actingAs($petugas)->get(route('petugas.verifikasi.show', ['id' => $permohonan->id]));
 
         $response->assertOk();
-        $response->assertSee('<iframe :src="currentDoc.url"', false);
+        $response->assertSee('<iframe :src="currentDocPreviewUrl"', false);
+        $response->assertSee('#navpanes=0&view=FitH', false);
         $response->assertSee(route('secure.dokumen.show', $dokAda->id));
         $response->assertSee(route('secure.dokumen.download', $dokAda->id));
         $response->assertDontSee('Drs. H. Hendro, M.Si');
@@ -353,5 +358,77 @@ class PetugasDashboardTest extends TestCase
         $this->assertFalse($dokList[1]['has_file']);
         $this->assertSame('Berkas tidak ditemukan', $dokList[1]['ukuran']);
         $this->assertSame(route('secure.dokumen.show', $dokHilang->id), $dokList[1]['url']);
+    }
+
+    public function test_verifikasi_detail_displays_complete_tahap_1_input_across_pertama_muda_and_madya(): void
+    {
+        $petugas = $this->createPetugasUser();
+        $muda = User::factory()->create([
+            'role' => 'kurator_muda',
+            'email_verified_at' => now(),
+        ]);
+        $madya = User::factory()->create([
+            'role' => 'kurator_madya',
+            'email_verified_at' => now(),
+        ]);
+        $pemohon = $this->createPemohonUser();
+        $permohonan = $this->createPermohonan($pemohon);
+
+        $pewasiat = $permohonan->pewasiat()->firstOrFail();
+        $pewasiat->update([
+            'dahulu_bernama' => 'Soetrisno Lama',
+            'alias' => 'Pak Tris',
+        ]);
+
+        Pasangan::create([
+            'pewasiat_id' => $pewasiat->id,
+            'nama_lengkap' => 'Siti Aminah',
+            'nik' => '3578015505600002',
+            'jenis_kelamin' => 'P',
+            'bukti_perkawinan' => 'Buku Nikah',
+            'nomor_bukti_perkawinan' => 'BN-1980-001',
+            'tanggal_kawin' => '1980-06-10',
+            'tempat_kawin' => 'Surabaya',
+            'pejabat_pembuat_bukti' => 'KUA Genteng Surabaya',
+        ]);
+
+        AhliWaris::create([
+            'pewasiat_id' => $pewasiat->id,
+            'nama_lengkap' => 'Raka Pratama',
+            'nik' => '3578011203850003',
+            'jenis_kelamin' => 'L',
+            'tempat_lahir' => 'Surabaya, 12 Maret 1985',
+            'alamat' => 'Jl. Darmo Permai No. 10, Surabaya',
+        ]);
+
+        $routes = [
+            [$petugas, route('petugas.verifikasi.show', ['id' => $permohonan->id])],
+            [$muda, route('muda.verifikasi.show', ['id' => $permohonan->id])],
+            [$madya, route('madya.verifikasi.show', ['id' => $permohonan->id])],
+        ];
+
+        foreach ($routes as [$actor, $url]) {
+            $this->actingAs($actor)
+                ->get($url)
+                ->assertOk()
+                ->assertSee('Tahap 1 · Seksi I: Identitas Pewasiat')
+                ->assertSee('Alm. Soetrisno')
+                ->assertSee('Soetrisno Lama')
+                ->assertSee('Pak Tris')
+                ->assertSee('3578011708520001')
+                ->assertSee('3578-KM-2025-00891')
+                ->assertSee('Disdukcapil Surabaya')
+                ->assertSee('AHU.2.AH.04.01-14022025/DPW')
+                ->assertSee('WST-12/NOT-SBY/2019')
+                ->assertSee('Bambang Sugiharto, S.H., M.Kn.')
+                ->assertSee('Buku Nikah')
+                ->assertSee('BN-1980-001')
+                ->assertSee('KUA Genteng Surabaya')
+                ->assertSee('Siti Aminah')
+                ->assertSee('3578015505600002')
+                ->assertSee('Raka Pratama')
+                ->assertSee('3578011203850003')
+                ->assertSee('Jl. Darmo Permai No. 10, Surabaya');
+        }
     }
 }

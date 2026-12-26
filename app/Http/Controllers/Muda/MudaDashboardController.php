@@ -7,7 +7,9 @@ use App\Models\Dokumen;
 use App\Models\Permohonan;
 use App\Services\AuditLogger;
 use App\Services\BhpSurabayaReferenceService;
+use App\Services\JadwalPembukaanService;
 use App\Services\VerifikasiChecklistService;
+use App\Services\WorkingDaySlaService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -53,7 +55,7 @@ class MudaDashboardController extends Controller
             ->all();
 
         // 2. Penjadwalan Pembukaan Wasiat Tertutup
-        $jadwalPermohonans = Permohonan::with(['user', 'pewasiat', 'dokumens'])
+        $jadwalPermohonans = Permohonan::with(['user', 'pewasiat', 'dokumens', 'voucher'])
             ->whereIn('status', ['disetujui_pertama', 'proses_muda', 'proses_madya'])
             ->latest()
             ->get();
@@ -87,7 +89,7 @@ class MudaDashboardController extends Controller
     {
         $search = trim((string) $request->input('search', ''));
 
-        $query = Permohonan::with(['user', 'pewasiat', 'dokumens'])
+        $query = Permohonan::with(['user', 'pewasiat', 'dokumens', 'voucher'])
             ->whereNotIn('status', ['draft', 'menunggu_verifikasi'])
             ->latest('updated_at');
 
@@ -103,7 +105,7 @@ class MudaDashboardController extends Controller
 
         $historyList = $permohonans->map(function (Permohonan $item) {
             $penjadwalan = $item->data_penjadwalan ?? [];
-            $sla = BhpSurabayaReferenceService::computeSla($item->created_at);
+            $sla = WorkingDaySlaService::computeKasiSla($item);
 
             $statusHasil = match ($item->status) {
                 'ditolak' => 'ditolak',
@@ -220,13 +222,17 @@ class MudaDashboardController extends Controller
         );
 
         if ($result['status'] === 'disetujui') {
+            $penjadwalan = $permohonan->data_penjadwalan ?? [];
+            $penjadwalan['muda_verified_at'] = now()->toIso8601String();
+
             $permohonan->update([
                 'status' => 'proses_muda',
-                'catatan_petugas' => $result['catatan_umum'] ?? 'Telaah substantif Kurator Muda disetujui. Siap dijadwalkan pembukaan wasiat.',
+                'data_penjadwalan' => $penjadwalan,
+                'catatan_petugas' => $result['catatan_umum'] ?? 'Telaah substantif Kurator Muda disetujui. Pemohon dapat memilih jadwal pembukaan wasiat mulai H+1 (besok).',
                 'catatan_revisi' => null,
             ]);
 
-            $pesan = "Permohonan {$permohonan->nomor_permohonan} berhasil diverifikasi lanjutan oleh Kurator Muda.";
+            $pesan = "Permohonan {$permohonan->nomor_permohonan} berhasil diverifikasi lanjutan oleh Kurator Muda. Pemohon kini dapat memilih jadwal pembukaan di kalender (mulai besok / H+1).";
         } elseif ($result['status'] === 'revisi') {
             $permohonan->update([
                 'status' => 'revisi',
@@ -253,7 +259,7 @@ class MudaDashboardController extends Controller
      */
     public function persetujuanJadwalShow(string|int $id): View|RedirectResponse
     {
-        $permohonan = Permohonan::with(['user', 'pewasiat.pasangans', 'pewasiat.ahliWaris', 'dokumens'])->find($id);
+        $permohonan = Permohonan::with(['user', 'pewasiat.pasangans', 'pewasiat.ahliWaris', 'dokumens', 'voucher'])->find($id);
 
         if (! $permohonan) {
             return redirect()->route('muda.dashboard', ['tab' => 'jadwal'])
@@ -365,7 +371,7 @@ class MudaDashboardController extends Controller
 
             if (isset($penjadwalan['surat_kuasa']) && is_array($penjadwalan['surat_kuasa'])) {
                 $jadwalTarget = $updates['jadwal_pembukaan'] ?? $permohonan->jadwal_pembukaan ?? now()->addDays(3)->setTime(10, 0);
-                $penjadwalan['surat_kuasa']['hari_tanggal_pembukaan'] = $jadwalTarget->translatedFormat('l, d F Y').', '.$jadwalTarget->format('H.i').' WIB';
+                $penjadwalan['surat_kuasa']['hari_tanggal_pembukaan'] = $jadwalTarget->copy()->locale('id')->translatedFormat('l, d F Y').', '.$jadwalTarget->format('H.i').' WIB';
             }
 
             $pesan = 'Keputusan Persetujuan Jadwal (Jadwal Disetujui) berhasil disimpan.';
@@ -853,15 +859,15 @@ class MudaDashboardController extends Controller
     protected function formatJadwalRow(Permohonan $item): array
     {
         $penjadwalan = $item->data_penjadwalan ?? [];
-        $sla = BhpSurabayaReferenceService::computeSla($item->created_at);
+        $sla = WorkingDaySlaService::computeKasiSla($item);
         $jadwal = $item->jadwal_pembukaan;
 
         $jadwalTanggal = ! empty($penjadwalan['jadwal_baru_hari_tanggal'])
             ? $penjadwalan['jadwal_baru_hari_tanggal']
-            : ($jadwal ? $jadwal->translatedFormat('l, d F Y') : 'Menunggu Penetapan');
+            : ($jadwal ? $jadwal->copy()->locale('id')->translatedFormat('l, d F Y') : 'Belum dipilih pemohon');
         $jadwalWaktu = ! empty($penjadwalan['jadwal_baru_waktu'])
             ? $penjadwalan['jadwal_baru_waktu']
-            : ($jadwal ? $jadwal->format('H.i').' WIB' : '-');
+            : ($jadwal ? $jadwal->format('H.i').' WIB' : 'Menunggu pilihan di kalender');
 
         $hasSuratKuasaDoc = $item->dokumens->where('jenis_dokumen', 'surat_kuasa_khusus')->isNotEmpty();
         $keputusan = $penjadwalan['keputusan_jadwal'] ?? null;
@@ -878,13 +884,17 @@ class MudaDashboardController extends Controller
             $status = 'perubahan';
             $statusLabel = 'Perubahan Jadwal';
             $statusLevel = 'info';
-        } elseif ($keputusan === 'disetujui' || $jadwal !== null) {
+        } elseif ($keputusan === 'disetujui') {
             $status = 'disetujui';
             $statusLabel = 'Jadwal Disetujui';
             $statusLevel = 'success';
+        } elseif ($jadwal !== null) {
+            $status = 'diajukan_pemohon';
+            $statusLabel = 'Dipilih Pemohon';
+            $statusLevel = 'info';
         } else {
-            $status = 'menunggu_persetujuan';
-            $statusLabel = 'Menunggu persetujuan';
+            $status = 'menunggu_jadwal_pemohon';
+            $statusLabel = 'Menunggu jadwal pemohon';
             $statusLevel = 'warning';
         }
 
@@ -939,12 +949,19 @@ class MudaDashboardController extends Controller
     protected function buildPersetujuanJadwalData(Permohonan $permohonan): array
     {
         $penjadwalan = $permohonan->data_penjadwalan ?? [];
-        $sla = BhpSurabayaReferenceService::computeSla($permohonan->created_at);
+        $sla = WorkingDaySlaService::computeKasiSla($permohonan);
         $jadwal = $permohonan->jadwal_pembukaan;
 
-        $jadwalDiajukanTanggal = $jadwal ? $jadwal->translatedFormat('l, d F Y') : now()->addDays(3)->translatedFormat('l, d F Y');
-        $jadwalDiajukanWaktu = $jadwal ? $jadwal->format('H.i').' WIB' : '10.00 WIB';
-        $jadwalDiajukanFull = "{$jadwalDiajukanTanggal}, {$jadwalDiajukanWaktu}";
+        $hasJadwalPemohon = $jadwal !== null;
+        $jadwalDiajukanTanggal = $hasJadwalPemohon
+            ? $jadwal->copy()->locale('id')->translatedFormat('l, d F Y')
+            : 'Belum dipilih pemohon';
+        $jadwalDiajukanWaktu = $hasJadwalPemohon
+            ? $jadwal->format('H.i').' WIB'
+            : '-';
+        $jadwalDiajukanFull = $hasJadwalPemohon
+            ? "{$jadwalDiajukanTanggal}, {$jadwalDiajukanWaktu}"
+            : 'Belum dipilih pemohon';
 
         $jadwalBaruHariTanggal = $penjadwalan['jadwal_baru_hari_tanggal'] ?? null;
         $jadwalBaruWaktu = $penjadwalan['jadwal_baru_waktu'] ?? null;
@@ -953,6 +970,10 @@ class MudaDashboardController extends Controller
             : null;
 
         $jadwalEfektifFull = $jadwalBaruFull ?? $jadwalDiajukanFull;
+        $earliestPemohonDateLabel = JadwalPembukaanService::earliestSelectableDate($permohonan)
+            ->copy()
+            ->locale('id')
+            ->translatedFormat('l, d F Y');
 
         $dokPersetujuan = $permohonan->dokumens->firstWhere('jenis_dokumen', 'persetujuan_jadwal');
         $dokSuratKuasa = $permohonan->dokumens->firstWhere('jenis_dokumen', 'surat_kuasa_khusus');
@@ -979,6 +1000,7 @@ class MudaDashboardController extends Controller
             'nomor_layanan' => $permohonan->nomor_permohonan ?: ('WST-'.str_pad((string) $permohonan->id, 5, '0', STR_PAD_LEFT)),
             'nomor_register_pembukaan' => $permohonan->nomor_register_pembukaan,
             'nama_pemohon' => $permohonan->user?->name ?? 'Pemohon',
+            'nama_pewasiat' => $permohonan->pewasiat?->nama_lengkap ?? '-',
             'nomor_telepon' => $permohonan->user?->phone ?: '-',
             'nomor_telepon_masked' => BhpSurabayaReferenceService::maskPhone($permohonan->user?->phone),
             'batas_sla' => $sla['batas_sla'],
@@ -986,6 +1008,8 @@ class MudaDashboardController extends Controller
             'sla_hari_tersisa' => $sla['sla_hari_tersisa'],
             'sla_total_hari' => $sla['sla_total_hari'],
             'sla_level' => $sla['sla_level'],
+            'has_jadwal_pemohon' => $hasJadwalPemohon,
+            'earliest_pemohon_date_label' => $earliestPemohonDateLabel,
             'jadwal_diajukan_tanggal' => $jadwalDiajukanTanggal,
             'jadwal_diajukan_waktu' => $jadwalDiajukanWaktu,
             'jadwal_diajukan_full' => $jadwalDiajukanFull,
@@ -1020,7 +1044,7 @@ class MudaDashboardController extends Controller
     protected function formatLayananData(Permohonan $permohonan): array
     {
         $dokumenList = $this->mapDokumenList($permohonan);
-        $sla = BhpSurabayaReferenceService::computeSla($permohonan->created_at);
+        $sla = WorkingDaySlaService::computeKasiSla($permohonan);
         $pewasiat = $permohonan->pewasiat;
 
         $ahliWarisPreview = [];
@@ -1073,6 +1097,7 @@ class MudaDashboardController extends Controller
             'petugas_pertama' => $permohonan->diverifikasi_oleh ?? 'JFKK PERTAMA',
             'catatan' => $permohonan->catatan_petugas ?? 'Verifikasi persyaratan pertama telah disetujui.',
             'dokumen_list' => $dokumenList,
+            'tahap1' => VerifikasiChecklistService::formatTahap1Data($permohonan),
             'batas_sla' => $sla['batas_sla'],
             'sla_total_hari' => $sla['sla_total_hari'],
             'sla_hari_ke' => $sla['sla_hari_ke'],

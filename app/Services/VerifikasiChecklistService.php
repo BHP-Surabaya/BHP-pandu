@@ -179,13 +179,19 @@ class VerifikasiChecklistService
      *
      * @return array<string, string|null>
      */
-    public static function oldAnswers(): array
+    public static function oldAnswers(?string $default = null): array
     {
         $answers = [];
+        $hasOldInput = session()->hasOldInput();
+        $resolvedDefault = in_array($default, ['iya', 'tidak'], true) ? $default : null;
 
         foreach (array_keys(self::flatItems()) as $key) {
-            $oldValue = old($key);
-            $answers[$key] = in_array($oldValue, ['iya', 'tidak'], true) ? $oldValue : null;
+            if ($hasOldInput) {
+                $oldValue = old($key);
+                $answers[$key] = in_array($oldValue, ['iya', 'tidak'], true) ? $oldValue : null;
+            } else {
+                $answers[$key] = $resolvedDefault;
+            }
         }
 
         return $answers;
@@ -397,6 +403,156 @@ class VerifikasiChecklistService
         }
 
         return $list;
+    }
+
+    /**
+     * Format seluruh data input Tahap 1 (Pewasiat, Kematian, DPW, Akta Penyimpanan, Perkawinan/Pasangan, Anak/Ahli Waris).
+     *
+     * @return array{
+     *     has_data: bool,
+     *     nama_lengkap: string,
+     *     dahulu_bernama: string,
+     *     alias: string,
+     *     nik: string,
+     *     jenis_kelamin: string,
+     *     tempat_lahir: string,
+     *     tanggal_lahir: string,
+     *     tempat_tanggal_lahir: string,
+     *     tempat_tinggal_terakhir: string,
+     *     tempat_kematian: string,
+     *     tanggal_kematian: string,
+     *     nomor_akta_kematian: string,
+     *     tanggal_akta_kematian: string,
+     *     pejabat_pembuat_akta_kematian: string,
+     *     nomor_surat_dpw: string,
+     *     tanggal_surat_dpw: string,
+     *     status_pencatatan: string,
+     *     nomor_akta_penyimpanan: string,
+     *     tanggal_akta_penyimpanan: string,
+     *     nama_notaris: string,
+     *     kedudukan_notaris: string,
+     *     status_kawin: string,
+     *     status_kawin_label: string,
+     *     bukti_perkawinan: string,
+     *     nomor_bukti_perkawinan: string,
+     *     tanggal_kawin: string,
+     *     tempat_kawin: string,
+     *     pejabat_pembuat_bukti: string,
+     *     pasangans: list<array{nama_lengkap: string, nik: string, jenis_kelamin: string}>,
+     *     ahli_waris: list<array{nama_lengkap: string, nik: string, jenis_kelamin: string, tempat_lahir: string, alamat: string}>
+     * }
+     */
+    public static function formatTahap1Data(Permohonan $permohonan): array
+    {
+        $pewasiat = $permohonan->pewasiat;
+
+        if (! $pewasiat) {
+            return [
+                'has_data' => false,
+                'nama_lengkap' => '-',
+                'dahulu_bernama' => '-',
+                'alias' => '-',
+                'nik' => '-',
+                'jenis_kelamin' => '-',
+                'tempat_lahir' => '-',
+                'tanggal_lahir' => '-',
+                'tempat_tanggal_lahir' => '-',
+                'tempat_tinggal_terakhir' => '-',
+                'tempat_kematian' => '-',
+                'tanggal_kematian' => '-',
+                'nomor_akta_kematian' => '-',
+                'tanggal_akta_kematian' => '-',
+                'pejabat_pembuat_akta_kematian' => '-',
+                'nomor_surat_dpw' => '-',
+                'tanggal_surat_dpw' => '-',
+                'status_pencatatan' => '-',
+                'nomor_akta_penyimpanan' => '-',
+                'tanggal_akta_penyimpanan' => '-',
+                'nama_notaris' => '-',
+                'kedudukan_notaris' => '-',
+                'status_kawin' => 'tidak_kawin',
+                'status_kawin_label' => 'Belum diisi',
+                'bukti_perkawinan' => '-',
+                'nomor_bukti_perkawinan' => '-',
+                'tanggal_kawin' => '-',
+                'tempat_kawin' => '-',
+                'pejabat_pembuat_bukti' => '-',
+                'pasangans' => [],
+                'ahli_waris' => [],
+            ];
+        }
+
+        $pasangans = $pewasiat->relationLoaded('pasangans')
+            ? $pewasiat->pasangans
+            : $pewasiat->pasangans()->get();
+
+        $ahliWaris = $pewasiat->relationLoaded('ahliWaris')
+            ? $pewasiat->ahliWaris
+            : $pewasiat->ahliWaris()->get();
+
+        $firstPasangan = $pasangans->first();
+
+        $tempatLahir = filled($pewasiat->tempat_lahir) ? (string) $pewasiat->tempat_lahir : '-';
+        $tanggalLahir = $pewasiat->tanggal_lahir?->translatedFormat('d F Y') ?? '-';
+        $ttl = ($tempatLahir !== '-' && $tanggalLahir !== '-')
+            ? "{$tempatLahir}, {$tanggalLahir}"
+            : ($tempatLahir !== '-' ? $tempatLahir : $tanggalLahir);
+
+        return [
+            'has_data' => true,
+            'nama_lengkap' => filled($pewasiat->nama_lengkap) ? (string) $pewasiat->nama_lengkap : '-',
+            'dahulu_bernama' => filled($pewasiat->dahulu_bernama) ? (string) $pewasiat->dahulu_bernama : '-',
+            'alias' => filled($pewasiat->alias) ? (string) $pewasiat->alias : '-',
+            'nik' => filled($pewasiat->nik) ? (string) $pewasiat->nik : '-',
+            'jenis_kelamin' => match ($pewasiat->jenis_kelamin) {
+                'L' => 'Laki-laki',
+                'P' => 'Perempuan',
+                default => '-',
+            },
+            'tempat_lahir' => $tempatLahir,
+            'tanggal_lahir' => $tanggalLahir,
+            'tempat_tanggal_lahir' => $ttl,
+            'tempat_tinggal_terakhir' => filled($pewasiat->tempat_tinggal_terakhir) ? (string) $pewasiat->tempat_tinggal_terakhir : '-',
+            'tempat_kematian' => filled($pewasiat->tempat_kematian) ? (string) $pewasiat->tempat_kematian : '-',
+            'tanggal_kematian' => $pewasiat->tanggal_kematian?->translatedFormat('d F Y') ?? '-',
+            'nomor_akta_kematian' => filled($pewasiat->nomor_akta_kematian) ? (string) $pewasiat->nomor_akta_kematian : '-',
+            'tanggal_akta_kematian' => $pewasiat->tanggal_akta_kematian?->translatedFormat('d F Y') ?? '-',
+            'pejabat_pembuat_akta_kematian' => filled($pewasiat->pejabat_pembuat_akta_kematian) ? (string) $pewasiat->pejabat_pembuat_akta_kematian : '-',
+            'nomor_surat_dpw' => filled($pewasiat->nomor_surat_dpw) ? (string) $pewasiat->nomor_surat_dpw : '-',
+            'tanggal_surat_dpw' => $pewasiat->tanggal_surat_dpw?->translatedFormat('d F Y') ?? '-',
+            'status_pencatatan' => filled($pewasiat->status_pencatatan) ? (string) $pewasiat->status_pencatatan : '-',
+            'nomor_akta_penyimpanan' => filled($pewasiat->nomor_akta_penyimpanan) ? (string) $pewasiat->nomor_akta_penyimpanan : '-',
+            'tanggal_akta_penyimpanan' => $pewasiat->tanggal_akta_penyimpanan?->translatedFormat('d F Y') ?? '-',
+            'nama_notaris' => filled($pewasiat->nama_notaris) ? (string) $pewasiat->nama_notaris : '-',
+            'kedudukan_notaris' => filled($pewasiat->kedudukan_notaris) ? (string) $pewasiat->kedudukan_notaris : '-',
+            'status_kawin' => (string) ($pewasiat->status_kawin ?? 'tidak_kawin'),
+            'status_kawin_label' => $pewasiat->status_kawin === 'kawin' ? 'Kawin (Menikah)' : 'Tidak Kawin / Belum Kawin',
+            'bukti_perkawinan' => filled($firstPasangan?->bukti_perkawinan) ? (string) $firstPasangan->bukti_perkawinan : '-',
+            'nomor_bukti_perkawinan' => filled($firstPasangan?->nomor_bukti_perkawinan) ? (string) $firstPasangan->nomor_bukti_perkawinan : '-',
+            'tanggal_kawin' => $firstPasangan?->tanggal_kawin?->translatedFormat('d F Y') ?? '-',
+            'tempat_kawin' => filled($firstPasangan?->tempat_kawin) ? (string) $firstPasangan->tempat_kawin : '-',
+            'pejabat_pembuat_bukti' => filled($firstPasangan?->pejabat_pembuat_bukti) ? (string) $firstPasangan->pejabat_pembuat_bukti : '-',
+            'pasangans' => $pasangans->map(fn ($p): array => [
+                'nama_lengkap' => filled($p->nama_lengkap) ? (string) $p->nama_lengkap : '-',
+                'nik' => filled($p->nik) ? (string) $p->nik : '-',
+                'jenis_kelamin' => match ($p->jenis_kelamin) {
+                    'L' => 'Laki-laki',
+                    'P' => 'Perempuan',
+                    default => '-',
+                },
+            ])->values()->all(),
+            'ahli_waris' => $ahliWaris->map(fn ($a): array => [
+                'nama_lengkap' => filled($a->nama_lengkap) ? (string) $a->nama_lengkap : '-',
+                'nik' => filled($a->nik) ? (string) $a->nik : '-',
+                'jenis_kelamin' => match ($a->jenis_kelamin) {
+                    'L' => 'Laki-laki',
+                    'P' => 'Perempuan',
+                    default => '-',
+                },
+                'tempat_lahir' => filled($a->tempat_lahir) ? (string) $a->tempat_lahir : '-',
+                'alamat' => filled($a->alamat) ? (string) $a->alamat : '-',
+            ])->values()->all(),
+        ];
     }
 
     /**

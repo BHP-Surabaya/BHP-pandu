@@ -72,6 +72,15 @@ class KepalaDashboardTest extends TestCase
         $response->assertSee('Dr. H. Prasetyo Wibowo');
         $response->assertSee('Kepala BHP Surabaya');
         $response->assertSee('W15.AHU.BHP.04.04-9999');
+        $response->assertSee('RINGKASAN TOTAL LAYANAN MASUK');
+        $response->assertSee('Perincian per Jenis Layanan');
+        $response->assertDontSee('W15.AHU.BHP.04.04-0174');
+        $response->assertViewHas('stats', function (array $stats): bool {
+            return ($stats['total_layanan'] ?? -1) === 1
+                && ($stats['skhw'] ?? -1) === 1
+                && ($stats['pembukaan_wasiat'] ?? -1) === 0
+                && ($stats['layanan_terlambat'] ?? -1) === 0;
+        });
     }
 
     public function test_kepala_bhp_can_view_tindak_lanjut_page(): void

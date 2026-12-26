@@ -100,7 +100,7 @@
                         Verifikasi PNBP &amp; Standar Waktu Layanan
                     </h1>
                     <p class="text-sm text-gray-500 mt-1">
-                        Pemantauan status pembayaran tagihan PNBP, pengiriman reminder ke pemohon, validasi NTPN/bukti voucher, dan pengawasan standar waktu layanan 14 hari kalender.
+                        Pemantauan status pembayaran tagihan PNBP, pengiriman reminder ke pemohon, validasi NTPN/bukti voucher, dan pengawasan tenggat verifikasi 14 hari kalender (lewat batas otomatis dianggap bayar &amp; menjadi tanggung jawab Bendahara).
                     </p>
                 </div>
             </div>
@@ -195,7 +195,7 @@
                 </div>
             </a>
 
-            <!-- Card 3: Lewat SLA (> 14 Hari Kalender / Tanggung Jawab Bendahara) -->
+            <!-- Card 3: Lewat Tenggat (> 14 Hari Kalender -> Otomatis Dianggap Bayar / Tanggung Jawab Bendahara) -->
             <a href="{{ route('bendahara.verifikasi.index', ['status' => 'kadaluarsa', 'q' => request('q')]) }}"
                class="bg-white rounded-2xl border p-4 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex items-center gap-3 {{ ($statusFilter ?? '') === 'kadaluarsa' ? 'border-rose-400 ring-2 ring-rose-400/20' : 'border-gray-100 hover:border-rose-200' }}">
                 <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-rose-50 text-rose-600 border border-rose-100/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -212,7 +212,7 @@
                             Standar Waktu Layanan Terlampaui
                         </span>
                         <span class="text-[11px] font-bold text-rose-600 leading-tight mt-0.5">
-                            Tanggung Jawab Bendahara
+                            Dianggap Bayar · Tanggung Jawab Bendahara
                         </span>
                     </div>
                 </div>
@@ -294,7 +294,7 @@
                         Daftar Antrean Verifikasi PNBP
                     </h2>
                     <p class="text-xs text-gray-500 mt-0.5">
-                        Menampilkan permohonan yang memerlukan validasi setoran PNBP, reminder ke pemohon, dan pengawasan batas 14 hari kalender.
+                        Menampilkan permohonan yang memerlukan validasi setoran PNBP, reminder ke pemohon, dan pengawasan tenggat 14 hari kalender.
                     </p>
                 </div>
                 <div class="text-xs font-semibold text-gray-500 bg-gray-50 px-3 py-1.5 rounded-xl border border-gray-200/80 whitespace-nowrap shrink-0">
@@ -395,19 +395,19 @@
 
                                 <!-- 6. Status PNBP -->
                                 <td class="py-3.5 px-2.5 whitespace-nowrap align-middle">
-                                    @if (($item['status_pnbp'] ?? '') === 'sudah_bayar')
+                                    @if ($item['is_expired'] ?? false)
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80">
+                                            <svg class="w-3.5 h-3.5 text-rose-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                                            </svg>
+                                            Dianggap Bayar (&gt;14 Hari)
+                                        </span>
+                                    @elseif (($item['status_pnbp'] ?? '') === 'sudah_bayar')
                                         <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                                             <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
                                             </svg>
                                             Sudah Bayar
-                                        </span>
-                                    @elseif ($item['is_expired'] ?? false)
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80">
-                                            <svg class="w-3.5 h-3.5 text-rose-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-                                            </svg>
-                                            Lewat Standar Waktu Layanan
                                         </span>
                                     @else
                                         <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80">
@@ -421,23 +421,26 @@
 
                                 <!-- 7. Keterangan -->
                                 <td class="py-3.5 px-2.5 align-middle min-w-[155px]">
-                                    @if (($item['status_pnbp'] ?? '') === 'sudah_bayar')
+                                    @if ($item['is_expired'] ?? false)
+                                        <span class="text-xs font-semibold text-rose-700 block">
+                                            Tenggat 14 Hari Kalender Terlampaui — Otomatis Dianggap Bayar
+                                        </span>
+                                        <span class="text-[11px] text-rose-600 font-medium block mt-0.5">
+                                            Kebobolan data menjadi tanggung jawab Bendahara · Diteruskan ke KASI
+                                        </span>
+                                        @if (!empty($item['ntpn']))
+                                            <span class="text-[11px] font-mono text-gray-500 block mt-0.5 whitespace-nowrap">NTPN: {{ $item['ntpn'] }}</span>
+                                        @endif
+                                    @elseif (($item['status_pnbp'] ?? '') === 'sudah_bayar')
                                         <span class="text-xs font-semibold text-emerald-700 block whitespace-nowrap">
                                             Terverifikasi Lunas
                                         </span>
                                         @if (!empty($item['ntpn']))
                                             <span class="text-[11px] font-mono text-gray-500 block mt-0.5 whitespace-nowrap">NTPN: {{ $item['ntpn'] }}</span>
                                         @endif
-                                    @elseif ($item['is_expired'] ?? false)
-                                        <span class="text-xs font-semibold text-rose-600 block">
-                                            Standar Waktu Layanan 14 Hari Kalender Terlampaui
-                                        </span>
-                                        <span class="text-[11px] text-rose-600 font-medium block mt-0.5">
-                                            Tanggung jawab Bendahara (kelolosan verifikasi)
-                                        </span>
                                     @else
                                         <span class="text-xs font-semibold text-amber-700 block whitespace-nowrap">
-                                            Reminder ke Pemohon
+                                            Reminder ke Pemohon · Sisa {{ $item['sla_hari_sisa'] ?? 0 }} Hari
                                         </span>
                                         @if (($item['reminder_count'] ?? 0) > 0)
                                             <span class="text-[11px] text-amber-700/90 block mt-0.5">
@@ -456,7 +459,7 @@
 
                                 <!-- 8. Tindak Lanjut -->
                                 <td class="py-3.5 px-3 text-center whitespace-nowrap align-middle">
-                                    @if (($item['status_pnbp'] ?? '') === 'sudah_bayar')
+                                    @if (($item['status_pnbp'] ?? '') === 'sudah_bayar' && ! ($item['is_expired'] ?? false))
                                         <span class="text-xs font-medium text-gray-400">&mdash;</span>
                                     @else
                                         <div class="inline-flex items-center justify-center gap-1.5">
@@ -472,12 +475,12 @@
                                             </a>
 
                                             <button type="button" 
-                                                    @click="openTindakLanjutModal({{ json_encode($item) }})"
-                                                    class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition hover:shadow cursor-pointer">
+                                                    @click="openTindakLanjutModal(@js($item))"
+                                                    class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl {{ ($item['is_expired'] ?? false) ? 'bg-rose-600 hover:bg-rose-700' : 'bg-blue-600 hover:bg-blue-700' }} text-white font-semibold text-xs shadow-xs transition hover:shadow cursor-pointer">
                                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                                 </svg>
-                                                <span>Verifikasi</span>
+                                                <span>{{ ($item['is_expired'] ?? false) ? 'Lengkapi Bukti' : 'Verifikasi' }}</span>
                                             </button>
                                         </div>
                                     @endif
@@ -637,12 +640,12 @@
                             </div>
                         </div>
 
-                        <!-- Peringatan Tanggung Jawab Bendahara Jika SLA 14 Hari Kalender Terlampaui -->
+                        <!-- Peringatan Tanggung Jawab Bendahara Jika Tenggat 14 Hari Kalender Terlampaui -->
                         <template x-if="selectedItem?.is_expired">
                             <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-900 space-y-1">
-                                <p class="font-bold text-rose-800">Standar Waktu Layanan 14 Hari Kalender Terlampaui</p>
+                                <p class="font-bold text-rose-800">Tenggat Verifikasi 14 Hari Kalender Terlampaui — Dianggap Bayar</p>
                                 <p class="leading-relaxed">
-                                    Permohonan ini melewati 14 hari kalender tanpa verifikasi status pembayaran. Kelolosan ini menjadi <strong>tanggung jawab Bendahara</strong> dan permohonan tetap dapat diverifikasi tanpa pendaftaran ulang oleh pemohon.
+                                    Permohonan ini melewati 14 hari kalender tanpa verifikasi Bendahara sehingga otomatis <strong>dianggap bayar</strong> dan diteruskan ke KASI. Kebobolan data yang tidak terverifikasi ini menjadi <strong>tanggung jawab Bendahara Penerimaan</strong>.
                                 </p>
                             </div>
                         </template>
@@ -838,13 +841,13 @@
                         <div>
                             <span class="text-[10px] font-bold tracking-widest uppercase block"
                                   :class="selectedItem?.is_expired ? 'text-rose-600' : 'text-amber-600'">
-                                PEMUTAKHIRAN STANDAR WAKTU LAYANAN · 14 HARI
+                                PEMUTAKHIRAN STANDAR WAKTU LAYANAN · 14 HARI KALENDER
                             </span>
                             <h3 class="text-xl font-black text-slate-900 tracking-tight mt-0.5" 
-                                x-text="selectedItem?.is_expired ? 'Masa Pembayaran Kadaluarsa' : 'Pemantauan Batas Waktu PNBP'">
+                                x-text="selectedItem?.is_expired ? 'Lewat Tenggat — Dianggap Bayar' : 'Pemantauan Batas Waktu PNBP'">
                             </h3>
                             <p class="text-xs text-slate-500 font-normal mt-0.5">
-                                Batas pelunasan billing Simponi PNBP 14 hari kalender.
+                                Batas verifikasi PNBP Bendahara Penerimaan adalah 14 hari kalender.
                             </p>
                         </div>
                     </div>
@@ -924,11 +927,11 @@
                             <span>Ketentuan Standar Waktu Layanan Pembayaran:</span>
                         </p>
                         <p class="leading-relaxed text-slate-600">
-                            Berdasarkan ketentuan Simponi Kemenkeu, kode billing PNBP berlaku selama <strong>14 hari kalender</strong> sejak diterbitkan.
+                            Tenggat verifikasi PNBP oleh pegawai Bendahara Penerimaan adalah <strong>14 hari kalender</strong>. Apabila lewat 14 hari kalender tanpa verifikasi, sistem otomatis menganggap layanan <strong>sudah bayar</strong> dan meneruskannya ke KASI.
                         </p>
                         <template x-if="selectedItem?.is_expired">
                             <div class="p-3 rounded-xl bg-rose-100/80 border border-rose-300 text-rose-900 font-semibold text-xs leading-relaxed">
-                                ⚠️ <strong>Tanggung Jawab Bendahara:</strong> Batas 14 hari kalender telah terlampaui tanpa verifikasi bayar atau belum bayar. Kelolosan verifikasi ini menjadi <strong>tanggung jawab Bendahara</strong>.
+                                ⚠️ <strong>Tanggung Jawab Bendahara:</strong> Batas 14 hari kalender telah terlampaui tanpa verifikasi. Permohonan otomatis <strong>dianggap bayar</strong> dan kebobolan data yang tidak terverifikasi menjadi <strong>tanggung jawab Bendahara Penerimaan</strong>.
                             </div>
                         </template>
                     </div>

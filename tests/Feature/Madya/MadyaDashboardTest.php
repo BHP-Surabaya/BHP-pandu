@@ -259,6 +259,7 @@ class MadyaDashboardTest extends TestCase
         $this->assertDatabaseHas('dokumens', [
             'permohonan_id' => $permohonan->id,
             'jenis_dokumen' => 'persetujuan_jadwal',
+            'status' => 'diverifikasi',
         ]);
 
         // 3. Toggle Lock Documents
@@ -327,12 +328,14 @@ class MadyaDashboardTest extends TestCase
         $response->assertSee('Verifikasi data dan informasi para Ahli Waris');
         $response->assertSeeInOrder([
             'lg:h-[calc(100vh-3.75rem)]',
-            'grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch shrink-0',
+            'lg:grid-cols-12',
+            'lg:col-span-7',
             'Data Input Pemohon',
+            'lg:h-[380px]',
             'Dokumen Persyaratan',
-            'lg:h-[clamp(295px,40vh,410px)]',
             'Verifikasi Data Input dan Persyaratan',
             'lg:flex-1 lg:min-h-0 lg:overflow-y-auto',
+            'lg:col-span-5',
         ], false);
         $response->assertSee('Kirim Permintaan Perbaikan ke Pemohon');
         $response->assertSee('Lolos Semua (Iya) — Selesaikan Tahap Verifikasi');
@@ -418,7 +421,8 @@ class MadyaDashboardTest extends TestCase
         $response = $this->actingAs($madya)->get(route('madya.verifikasi.show', ['id' => $permohonan->id]));
 
         $response->assertOk();
-        $response->assertSee('<iframe :src="currentDoc.url"', false);
+        $response->assertSee('<iframe :src="currentDocPreviewUrl"', false);
+        $response->assertSee('#navpanes=0&view=FitH', false);
         $response->assertSee('<img :src="currentDoc.url"', false);
         $response->assertSee(route('secure.dokumen.show', $dokPdf->id));
         $response->assertSee(route('secure.dokumen.show', $dokImg->id));

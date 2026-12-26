@@ -122,7 +122,7 @@
 
                                 <td class="py-4 px-4 whitespace-nowrap">
                                     <span class="font-semibold text-gray-800 block">{{ $item['tanggal_akhir_sla'] }}</span>
-                                    <span class="text-[11px] text-gray-400 block mt-0.5">14 hari kerja</span>
+                                    <span class="text-[11px] text-gray-400 block mt-0.5">14 hari kalender</span>
                                 </td>
 
                                 <td class="py-4 px-4 whitespace-nowrap">

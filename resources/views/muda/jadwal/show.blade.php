@@ -59,7 +59,7 @@
 
                 <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-gray-200 text-xs font-semibold text-gray-700 shadow-2xs">
                     <span class="w-2 h-2 rounded-full {{ $jadwalData['sla_level'] === 'danger' ? 'bg-red-500' : ($jadwalData['sla_level'] === 'warning' ? 'bg-amber-500' : 'bg-emerald-500') }}"></span>
-                    <span>Standar Waktu Layanan: {{ $jadwalData['sla_hari_tersisa'] }} hari tersisa (Hari ke-{{ $jadwalData['sla_hari_ke'] }} dari {{ $jadwalData['sla_total_hari'] }})</span>
+                    <span>Standar Waktu Layanan: {{ $jadwalData['sla_hari_tersisa'] }} hari kalender tersisa (Hari ke-{{ $jadwalData['sla_hari_ke'] }} dari {{ $jadwalData['sla_total_hari'] }})</span>
                 </div>
             </div>
 
@@ -112,15 +112,39 @@
                         </p>
                     </div>
 
-                    <button type="button"
-                            @click="modalPratinjauOpen = true"
-                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0c2a55] hover:bg-[#103873] text-white text-xs font-bold shadow-xs transition shrink-0 cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                        </svg>
-                        <span>Pratinjau Surat</span>
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <a href="{{ route('sidang.room', $permohonan->id) }}"
+                           class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1d68d8] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+                            </svg>
+                            <span>Ruang Sidang Virtual</span>
+                        </a>
+
+                        <button type="button"
+                                @click="modalPratinjauOpen = true"
+                                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0c2a55] hover:bg-[#103873] text-white text-xs font-bold shadow-xs transition shrink-0 cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                            </svg>
+                            <span>Pratinjau Surat</span>
+                        </button>
+                    </div>
                 </div>
+
+                @if (! ($jadwalData['has_jadwal_pemohon'] ?? false) && empty($jadwalData['jadwal_baru_full']))
+                    <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-3">
+                        <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                        </svg>
+                        <div class="space-y-0.5 leading-relaxed">
+                            <p class="font-bold text-amber-950">Menunggu Pemohon Memilih Jadwal di Kalender</p>
+                            <p>
+                                Pemohon belum memilih jadwal pembukaan wasiat. Pemilihan jadwal oleh pemohon dibuka mulai H+1 (besok) setelah verifikasi Kurator Muda (paling awal <strong>{{ $jadwalData['earliest_pemohon_date_label'] ?? '-' }}</strong>) dan akan otomatis tampil di sini serta di dashboard penjadwalan Kurator Madya.
+                            </p>
+                        </div>
+                    </div>
+                @endif
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
                     <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
@@ -135,13 +159,24 @@
                     </div>
 
                     <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">NAMA PEWASIAT</span>
+                        <span class="font-bold text-gray-900 text-sm mt-1 block">{{ $jadwalData['nama_pewasiat'] ?? '-' }}</span>
+                    </div>
+
+                    <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
                         <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">NOMOR TELEPON</span>
                         <span class="font-mono font-semibold text-gray-800 text-sm mt-1 block">{{ $jadwalData['nomor_telepon'] }}</span>
                     </div>
 
-                    <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">JADWAL YANG DIAJUKAN</span>
-                        <span class="font-bold text-gray-900 mt-1 block">{{ $jadwalData['jadwal_diajukan_full'] }}</span>
+                    <div class="p-3.5 rounded-2xl {{ ($jadwalData['has_jadwal_pemohon'] ?? false) ? 'bg-blue-50/60 border border-blue-200' : 'bg-amber-50/50 border border-amber-200/80' }}">
+                        <span class="text-[10px] font-bold uppercase tracking-wider {{ ($jadwalData['has_jadwal_pemohon'] ?? false) ? 'text-[#1d68d8]' : 'text-amber-700' }} block">JADWAL YANG DIAJUKAN</span>
+                        @if ($jadwalData['has_jadwal_pemohon'] ?? false)
+                            <span class="font-bold text-[#0c2a55] mt-1 block">{{ $jadwalData['jadwal_diajukan_full'] }}</span>
+                            <span class="text-[11px] text-[#1d68d8] font-medium block mt-0.5">Dipilih oleh pemohon via kalender</span>
+                        @else
+                            <span class="font-bold text-amber-800 mt-1 block">{{ $jadwalData['jadwal_diajukan_full'] }}</span>
+                            <span class="text-[11px] text-amber-700/80 block mt-0.5">Belum ada jadwal diajukan</span>
+                        @endif
                     </div>
 
                     <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
@@ -150,7 +185,7 @@
                     </div>
 
                     @if (!empty($jadwalData['jadwal_baru_full']))
-                        <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                        <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 sm:col-span-2 lg:col-span-3">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">JADWAL BARU (KESEPAKATAN)</span>
                             <span class="font-extrabold text-emerald-900 mt-1 block">{{ $jadwalData['jadwal_baru_full'] }}</span>
                             @if (!empty($jadwalData['catatan_kesepakatan']))

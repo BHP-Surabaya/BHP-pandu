@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\WorkingDaySlaService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +20,8 @@ class Voucher extends Model
         'nominal',
         'status_pembayaran',
         'tanggal_bayar',
+        'verified_at',
+        'auto_verified_overdue',
         'file_voucher',
         'kadaluarsa_pada',
         'catatan',
@@ -35,6 +38,8 @@ class Voucher extends Model
     {
         return [
             'tanggal_bayar' => 'date',
+            'verified_at' => 'datetime',
+            'auto_verified_overdue' => 'boolean',
             'kadaluarsa_pada' => 'datetime',
             'nominal' => 'integer',
             'reminder_sent_at' => 'datetime',
@@ -56,16 +61,21 @@ class Voucher extends Model
     }
 
     /**
-     * Check if the voucher / PNBP is expired (exceeded 14 days SLA).
+     * Check if the voucher / PNBP exceeded Bendahara's 14 calendar days deadline (kebobolan / tanggung jawab Bendahara).
      */
     public function isKadaluarsa(): bool
     {
-        if ($this->status_pembayaran === 'kadaluarsa') {
+        if ((bool) $this->auto_verified_overdue || $this->status_pembayaran === 'kadaluarsa') {
             return true;
         }
 
         if ($this->isLunas()) {
             return false;
+        }
+
+        $startAt = $this->permohonan?->created_at ?? $this->created_at;
+        if ($startAt && WorkingDaySlaService::elapsedWorkingDays($startAt) > WorkingDaySlaService::BENDAHARA_WORKING_DAYS) {
+            return true;
         }
 
         if ($this->kadaluarsa_pada && $this->kadaluarsa_pada->isPast()) {
@@ -76,23 +86,20 @@ class Voucher extends Model
     }
 
     /**
-     * Calculate remaining days in 14-day SLA.
+     * Calculate remaining calendar days in Bendahara's 14-calendar-day verification deadline.
      */
     public function sisaHariSla(): int
     {
-        if ($this->isLunas()) {
+        if ($this->isLunas() || $this->auto_verified_overdue) {
             return 0;
         }
 
-        $deadline = $this->kadaluarsa_pada ?? $this->created_at?->copy()->addDays(14);
-        if (! $deadline) {
-            return 14;
+        $startAt = $this->permohonan?->created_at ?? $this->created_at;
+        if (! $startAt) {
+            return WorkingDaySlaService::BENDAHARA_WORKING_DAYS;
         }
 
-        $now = now()->startOfDay();
-        $target = $deadline->copy()->startOfDay();
-
-        return (int) max(0, $now->diffInDays($target, false));
+        return WorkingDaySlaService::computeWorkingDaySla($startAt, WorkingDaySlaService::BENDAHARA_WORKING_DAYS)['sla_hari_tersisa'];
     }
 
     /**
