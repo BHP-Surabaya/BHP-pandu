@@ -127,6 +127,10 @@ class UserVerificationController extends Controller
      */
     public function approve(Request $request, User $user): RedirectResponse
     {
+        if ($user->isBhpStaff() || $user->isKasubbag()) {
+            return back()->with('error', 'Status akun pegawai internal BHP tidak dapat diubah melalui verifikasi pemohon.');
+        }
+
         $targetStatusAkun = in_array($user->jenis_akun, ['notaris', 'pengacara'], true) ? $user->jenis_akun : 'perorangan';
 
         $updatePayload = [
@@ -153,6 +157,10 @@ class UserVerificationController extends Controller
      */
     public function reject(Request $request, User $user): RedirectResponse
     {
+        if ($user->isBhpStaff() || $user->isKasubbag()) {
+            return back()->with('error', 'Status akun pegawai internal BHP tidak dapat ditolak melalui verifikasi pemohon.');
+        }
+
         $request->validate([
             'catatan_verifikasi' => ['required', 'string', 'min:5', 'max:1000'],
         ], [
@@ -175,6 +183,10 @@ class UserVerificationController extends Controller
      */
     public function updateStatus(Request $request, User $user): RedirectResponse
     {
+        if ($user->isBhpStaff() || $user->isKasubbag()) {
+            return back()->with('error', 'Status akun pegawai internal BHP tidak dapat diubah melalui menu pemohon.');
+        }
+
         $validated = $request->validate([
             'status_akun' => ['required', 'string', 'in:perorangan,notaris,pengacara'],
             'catatan_verifikasi' => ['nullable', 'string', 'max:500'],

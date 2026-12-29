@@ -96,7 +96,6 @@ Route::middleware(['auth', 'role:petugas,kurator_pertama'])->prefix('petugas')->
     Route::get('/gateway/riwayat', [PetugasGatewayController::class, 'riwayat'])->name('gateway.riwayat');
     Route::get('/gateway/{id}/download', [PetugasGatewayController::class, 'download'])->name('gateway.download');
     Route::post('/gateway/{id}/upload-kirim', [PetugasGatewayController::class, 'uploadKirim'])->name('gateway.upload-kirim');
-    Route::post('/gateway/reset', [PetugasGatewayController::class, 'resetData'])->name('gateway.reset');
 });
 
 Route::middleware(['auth', 'role:kurator_muda,muda'])->prefix('muda')->name('muda.')->group(function () {

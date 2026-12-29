@@ -7,6 +7,7 @@ use App\Mail\MadyaApprovalOtpMail;
 use App\Models\Dokumen;
 use App\Models\Permohonan;
 use App\Services\AuditLogger;
+use App\Services\BhpSurabayaReferenceService;
 use App\Services\VerifikasiChecklistService;
 use App\Services\WorkingDaySlaService;
 use Illuminate\Http\JsonResponse;
@@ -100,9 +101,9 @@ class MadyaDashboardController extends Controller
                 'jenis_layanan' => $item->jenis_layanan === 'skhw' ? 'SKHW' : 'Wasiat Tertutup',
                 'detail_layanan' => $item->jenis_layanan_label,
                 'nama_pemohon' => $item->user?->name ?? 'Pemohon',
-                'nik' => $item->user?->nik ?? '-',
-                'telepon' => $item->user?->phone ?? '-',
-                'nomor_telepon' => $item->user?->phone ?? '-',
+                'nik' => BhpSurabayaReferenceService::maskNik($item->user?->nik),
+                'telepon' => BhpSurabayaReferenceService::maskPhone($item->user?->phone),
+                'nomor_telepon' => BhpSurabayaReferenceService::maskPhone($item->user?->phone),
                 'email' => $item->user?->email ?? '-',
                 'alamat_domisili' => $item->user?->alamat_domisili ?? '-',
                 'nama_pewasiat' => $item->pewasiat?->nama_lengkap ?? 'Pewasiat',
@@ -363,6 +364,10 @@ class MadyaDashboardController extends Controller
     {
         $permohonan = Permohonan::findOrFail($id);
 
+        if ($permohonan->dokumen_terkunci) {
+            return back()->with('error', 'Berkas layanan ini telah dikunci sehingga Berita Acara tidak dapat diubah.');
+        }
+
         $validated = $request->validate([
             'nomor_ba' => ['required', 'string', 'max:100'],
             'ada_surat_kuasa' => ['nullable', 'boolean'],
@@ -388,14 +393,24 @@ class MadyaDashboardController extends Controller
         $adaSuratKuasa = $request->boolean('ada_surat_kuasa');
         $validated['ada_surat_kuasa'] = $adaSuratKuasa;
 
-        // Validasi OTP: cek apakah sudah terverifikasi di session/cache atau dari input
+        // Validasi OTP: cek apakah sudah terverifikasi di session/cache atau dari input (dengan rate limit yang sama)
         $isVerified = Cache::get("madya_otp_verified_{$id}", false);
         $inputCode = trim((string) ($validated['approval_code'] ?? ''));
         $cachedOtp = Cache::get("madya_otp_{$id}");
+        $verifyThrottleKey = "madya_otp_verify:{$id}|{$request->ip()}";
 
-        if (! $isVerified) {
-            if ($cachedOtp && isset($cachedOtp['code']) && $inputCode !== '' && hash_equals(trim((string) $cachedOtp['code']), $inputCode)) {
+        if (! $isVerified && $inputCode !== '') {
+            if (RateLimiter::tooManyAttempts($verifyThrottleKey, 5)) {
+                $seconds = RateLimiter::availableIn($verifyThrottleKey);
+
+                return back()->withInput()->with('error', "Terlalu banyak percobaan verifikasi OTP. Silakan coba lagi dalam {$seconds} detik.");
+            }
+
+            if ($cachedOtp && isset($cachedOtp['code']) && hash_equals(trim((string) $cachedOtp['code']), $inputCode)) {
+                RateLimiter::clear($verifyThrottleKey);
                 $isVerified = true;
+            } else {
+                RateLimiter::hit($verifyThrottleKey, 300);
             }
         }
 
@@ -581,11 +596,23 @@ class MadyaDashboardController extends Controller
             return back()->with('error', 'Dokumen layanan ini telah dikunci dan tidak dapat dihapus.');
         }
 
+        $permohonan = $dokumen->permohonan;
+        $jenisDokumen = $dokumen->jenis_dokumen;
+
         if ($dokumen->file_path && Storage::disk('local')->exists($dokumen->file_path)) {
             Storage::disk('local')->delete($dokumen->file_path);
         }
 
         $dokumen->delete();
+
+        $user = auth()->user();
+        AuditLogger::log(
+            action: 'hapus_dokumen_madya',
+            permohonan: $permohonan,
+            description: "Kurator Madya {$user?->name} menghapus berkas {$jenisDokumen} untuk layanan {$permohonan?->nomor_permohonan}.",
+            resource: $permohonan,
+            details: ['jenis_dokumen' => $jenisDokumen]
+        );
 
         if ($request->wantsJson()) {
             return response()->json(['success' => true, 'message' => 'Berkas berhasil dihapus.']);

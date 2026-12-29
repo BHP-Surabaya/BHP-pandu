@@ -109,7 +109,7 @@ class SecureDocumentController extends Controller
         $currentUser = $request->user();
 
         $isSelf = (int) $currentUser->id === (int) $targetUser->id;
-        $isAdmin = $currentUser->isMasterAdmin() || $currentUser->isPetugas();
+        $isAdmin = $currentUser->isMasterAdmin();
 
         if (! $isSelf && ! $isAdmin) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses berkas ini.');
@@ -136,6 +136,10 @@ class SecureDocumentController extends Controller
      */
     protected function streamFile(string $filePath, bool $download = false): BinaryFileResponse
     {
+        if (str_contains($filePath, '..') || str_starts_with($filePath, '/') || str_starts_with($filePath, '\\')) {
+            abort(403, 'Akses berkas tidak valid.');
+        }
+
         // Prioritaskan private local disk (storage/app/private), fallback ke public disk
         $disk = null;
         if (Storage::disk('local')->exists($filePath)) {

@@ -4,7 +4,7 @@
     </x-slot:title>
 
     <div class="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6" x-data="{
-        searchHistory: '{{ $search ?? '' }}'
+        searchHistory: @js($search ?? '')
     }">
 
         <!-- Header Halaman -->

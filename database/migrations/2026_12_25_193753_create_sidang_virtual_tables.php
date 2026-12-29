@@ -36,8 +36,8 @@ return new class extends Migration
             $table->boolean('audio_enabled')->default(true);
             $table->boolean('video_enabled')->default(true);
             $table->boolean('screen_sharing')->default(false);
-            $table->timestamp('joined_at');
-            $table->timestamp('last_seen_at');
+            $table->timestamp('joined_at')->useCurrent();
+            $table->timestamp('last_seen_at')->useCurrent();
             $table->timestamp('left_at')->nullable();
             $table->timestamps();
 

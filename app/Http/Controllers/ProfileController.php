@@ -58,6 +58,11 @@ class ProfileController extends Controller
     {
         $validated = $request->validated();
 
+        // Cegah pegawai internal mengubah jabatan/pekerjaan sendiri (mencegah eskalasi jenjang Kurator)
+        if ($request->user()->isBhpStaff() || $request->user()->isKasubbag()) {
+            unset($validated['pekerjaan']);
+        }
+
         if ($request->hasFile('foto_profil')) {
             if ($request->user()->foto_profil) {
                 Storage::disk('public')->delete($request->user()->foto_profil);
