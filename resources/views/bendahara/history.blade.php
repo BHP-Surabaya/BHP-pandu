@@ -207,7 +207,7 @@
                                                 {{ $item['ntpn'] }}
                                             </span>
                                             <button type="button" 
-                                                    @click="copyToClipboard('{{ $item['ntpn'] }}', '{{ $item['id'] }}')" 
+                                                    @click="copyToClipboard(@js($item['ntpn']), @js((string) $item['id']))" 
                                                     class="text-gray-400 hover:text-blue-600 transition" 
                                                     title="Salin NTPN">
                                                 <template x-if="copiedNtpn === '{{ $item['id'] }}'">

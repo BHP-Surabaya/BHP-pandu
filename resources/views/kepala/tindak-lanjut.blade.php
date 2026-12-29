@@ -4,7 +4,7 @@
     </x-slot:title>
 
     <div class="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6" x-data="{
-        activeTab: '{{ $activeTab ?? 'perlu' }}',
+        activeTab: @js($activeTab ?? 'perlu'),
         searchQuery: '',
         perluList: {{ Js::from($perluList) }},
         disetujuiList: {{ Js::from($disetujuiList) }},

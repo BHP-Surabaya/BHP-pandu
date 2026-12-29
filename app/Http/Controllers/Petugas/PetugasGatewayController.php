@@ -245,17 +245,6 @@ class PetugasGatewayController extends Controller
     }
 
     /**
-     * Kosongkan data antrean dan riwayat Gateway Layanan di sesi.
-     */
-    public function resetData(): RedirectResponse
-    {
-        session()->forget(['gateway_antrean', 'gateway_riwayat']);
-
-        return redirect()->route('petugas.gateway.index')
-            ->with('success', 'Data antrean dan riwayat Gateway Layanan berhasil dikosongkan.');
-    }
-
-    /**
      * Dapatkan data antrean Barcode & e-TTD dari sesi.
      *
      * @return array<int, array<string, mixed>>

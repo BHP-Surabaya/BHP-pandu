@@ -5,6 +5,7 @@ namespace Tests\Feature\Petugas;
 use App\Http\Controllers\Petugas\PetugasGatewayController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class PetugasGatewayTest extends TestCase
@@ -170,17 +171,17 @@ class PetugasGatewayTest extends TestCase
         $responseRiwayat->assertSee('Terkirim ke Pemohon');
     }
 
-    public function test_petugas_can_reset_gateway_data(): void
+    public function test_gateway_reset_endpoint_is_disabled_for_production_security(): void
     {
         $petugas = $this->createPetugasUser();
 
+        $this->assertFalse(Route::has('petugas.gateway.reset'));
+
         $response = $this->actingAs($petugas)
             ->withSession(['gateway_antrean' => [$this->sampleAntreanItem()]])
-            ->post(route('petugas.gateway.reset'));
+            ->post('/petugas/gateway/reset');
 
-        $response->assertRedirect(route('petugas.gateway.index'));
-        $response->assertSessionHas('success');
-        $this->assertSame(0, PetugasGatewayController::getSiapProsesCount());
-        $this->assertSame(0, PetugasGatewayController::getTerkirimCount());
+        $response->assertNotFound();
+        $this->assertSame(1, PetugasGatewayController::getSiapProsesCount());
     }
 }

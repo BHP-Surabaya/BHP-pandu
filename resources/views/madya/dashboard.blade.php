@@ -328,33 +328,28 @@
                         
                         <!-- TAB 1: BUAT BERITA ACARA -->
                         <div x-show="activeWorkflowTab === 'ba'" class="space-y-4">
-                            <form :action="'{{ url('/madya/layanan') }}/' + (selectedItem ? selectedItem.id : '') + '/buat-ba'" method="POST" class="space-y-4">
-                                @csrf
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1">Nomor Berita Acara (BA)</label>
-                                    <input type="text" name="nomor_ba" 
-                                           :value="selectedItem && selectedItem.nomor_ba ? selectedItem.nomor_ba : 'BA.01/WST/BHP.SBY/{{ date('m/Y') }}'" 
-                                           class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-medium focus:ring-2 focus:ring-[#1d68d8]/20 focus:border-[#1d68d8]" />
-                                    <span class="text-[11px] text-slate-400 mt-1 block">Format baku Berita Acara Pembukaan Akta Wasiat Tertutup Balai Harta Peninggalan.</span>
+                            <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-100 space-y-2 text-xs text-blue-900">
+                                <p class="font-bold">Penerbitan Berita Acara Wajib Otorisasi OTP Kurator Madya</p>
+                                <p class="text-blue-800 leading-relaxed">
+                                    Penyusunan Berita Acara Pembukaan Wasiat Tertutup mencakup identitas para pihak, saksi-saksi, deskripsi sampul wasiat, serta verifikasi 6 digit kode persetujuan (OTP) email sebelum dapat dicetak 2 salinan resmi.
+                                </p>
+                                <div class="pt-1 text-[11px] text-blue-700 font-mono">
+                                    Status BA: <strong x-text="selectedItem ? selectedItem.status_ba : '-'"></strong> (<span x-text="selectedItem ? selectedItem.nomor_ba : '-'"></span>)
                                 </div>
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Tambahan Pelaksanaan BA</label>
-                                    <textarea name="catatan" rows="3" placeholder="Keadaan sampul wasiat tersegel, disaksikan oleh notaris dan 2 orang saksi..." 
-                                              class="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:ring-2 focus:ring-[#1d68d8]/20 focus:border-[#1d68d8]"></textarea>
-                                </div>
-                                <div class="flex items-center justify-between pt-2">
-                                    <a :href="'{{ url('/madya/verifikasi') }}/' + (selectedItem ? selectedItem.id : '')" 
-                                       class="text-xs font-semibold text-[#1d68d8] hover:underline flex items-center gap-1">
-                                        <span>Buka Form Telaah SOP Lengkap</span>
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                                        </svg>
-                                    </a>
-                                    <button type="submit" class="px-4 py-2 rounded-xl bg-[#1d68d8] hover:bg-[#1557b8] text-white text-xs font-bold shadow-xs transition">
-                                        Simpan & Buat BA
-                                    </button>
-                                </div>
-                            </form>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                                <a :href="'{{ url('/madya/verifikasi') }}/' + (selectedItem ? selectedItem.id : '')"
+                                   class="text-xs font-semibold text-[#1d68d8] hover:underline flex items-center gap-1">
+                                    <span>Buka Form Telaah SOP Lengkap</span>
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                                    </svg>
+                                </a>
+                                <a :href="'{{ url('/madya/layanan') }}/' + (selectedItem ? selectedItem.id : '') + '/buat-ba'"
+                                   class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1d68d8] hover:bg-[#1557b8] text-white text-xs font-bold shadow-xs transition">
+                                    <span>Buka Halaman Buat &amp; Reviu BA (OTP)</span>
+                                </a>
+                            </div>
                         </div>
 
                         <!-- TAB 2: CETAK DOKUMEN 2 SALINAN -->
@@ -388,13 +383,15 @@
 
                         <!-- TAB 3: ARSIPKAN BERKAS LAYANAN -->
                         <div x-show="activeWorkflowTab === 'arsip'" class="space-y-4">
+                            <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between gap-3 text-xs text-amber-900">
+                                <span>Pastikan seluruh 6 berkas sidang (termasuk BA bertandatangan) telah diunggah sebelum mengarsipkan layanan.</span>
+                                <a :href="'{{ url('/madya/layanan') }}/' + (selectedItem ? selectedItem.id : '') + '/upload'"
+                                   class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-800 font-bold hover:bg-amber-100 transition">
+                                    Kelola Berkas
+                                </a>
+                            </div>
                             <form :action="'{{ url('/madya/layanan') }}/' + (selectedItem ? selectedItem.id : '') + '/arsipkan'" method="POST" class="space-y-4">
                                 @csrf
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1">Unggah Berkas Berita Acara Bertandatangan (PDF)</label>
-                                    <input type="file" accept=".pdf" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#1d68d8] hover:file:bg-blue-100" />
-                                    <span class="text-[11px] text-slate-400 mt-1 block">Scan warkah Berita Acara dan tanda terima salinan dokumen.</span>
-                                </div>
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Pengarsipan</label>
                                     <textarea name="catatan" rows="3" placeholder="Layanan telah selesai dilaksanakan, berkas fisik disimpan di lemari warkah wasiat..." 
@@ -405,7 +402,7 @@
                                         Batal
                                     </button>
                                     <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
-                                        Simpan & Arsipkan Layanan
+                                        Simpan &amp; Arsipkan Layanan
                                     </button>
                                 </div>
                             </form>

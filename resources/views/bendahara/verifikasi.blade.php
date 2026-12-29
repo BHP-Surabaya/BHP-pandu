@@ -4,8 +4,8 @@
     </x-slot:title>
 
     <div class="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-7" x-data="{
-        searchQuery: '{{ addslashes($search ?? '') }}',
-        activeFilter: '{{ $statusFilter ?? 'all' }}',
+        searchQuery: @js($search ?? ''),
+        activeFilter: @js($statusFilter ?? 'all'),
         tindakLanjutModalOpen: false,
         slaInfoModalOpen: false,
         selectedItem: null,
@@ -326,7 +326,7 @@
                                             {{ $item['nomor_layanan'] }}
                                         </span>
                                         <button type="button" 
-                                                @click="copyToClipboard('{{ $item['nomor_layanan'] }}', 'layanan_{{ $item['id'] }}')" 
+                                                @click="copyToClipboard(@js($item['nomor_layanan']), @js('layanan_'.$item['id']))" 
                                                 class="text-gray-400 hover:text-blue-600 p-0.5 rounded transition cursor-pointer shrink-0" 
                                                 title="Salin nomor layanan">
                                             <template x-if="copiedItemNomor === 'layanan_{{ $item['id'] }}'">
@@ -354,7 +354,7 @@
                                         </span>
                                         @if (!empty($item['nomor_voucher']) && $item['nomor_voucher'] !== '-')
                                             <button type="button" 
-                                                    @click="copyToClipboard('{{ $item['nomor_voucher'] }}', 'voucher_{{ $item['id'] }}')" 
+                                                    @click="copyToClipboard(@js($item['nomor_voucher']), @js('voucher_'.$item['id']))" 
                                                     class="text-gray-400 hover:text-blue-600 p-0.5 rounded transition cursor-pointer shrink-0" 
                                                     title="Salin nomor voucher">
                                                 <template x-if="copiedItemNomor === 'voucher_{{ $item['id'] }}'">

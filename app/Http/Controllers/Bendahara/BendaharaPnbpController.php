@@ -46,7 +46,10 @@ class BendaharaPnbpController extends Controller
     {
         WorkingDaySlaService::syncOverdueBendaharaVouchers();
 
-        $statusFilter = $request->query('status', 'all');
+        $requestedStatus = (string) $request->query('status', 'all');
+        $statusFilter = in_array($requestedStatus, ['all', 'sudah_bayar', 'belum_bayar', 'kadaluarsa'], true)
+            ? $requestedStatus
+            : 'all';
         $search = trim((string) $request->query('q', ''));
 
         $query = Permohonan::with(['user', 'pewasiat', 'voucher'])

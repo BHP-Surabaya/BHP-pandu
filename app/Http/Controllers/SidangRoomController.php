@@ -706,6 +706,8 @@ class SidangRoomController extends Controller
         return response()->download($fullPath, $downloadName, [
             'Content-Type' => $recording->mime_type ?: 'video/webm',
             'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
         ]);
     }
 

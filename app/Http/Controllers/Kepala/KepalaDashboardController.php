@@ -116,7 +116,8 @@ class KepalaDashboardController extends Controller
         $perluList = $this->buildTindakLanjutList();
         $disetujuiList = $this->buildDisetujuiList();
 
-        $activeTab = $request->input('tab', 'perlu');
+        $requestedTab = (string) $request->input('tab', 'perlu');
+        $activeTab = in_array($requestedTab, ['perlu', 'disetujui'], true) ? $requestedTab : 'perlu';
 
         return view('kepala.tindak-lanjut', compact('perluList', 'disetujuiList', 'activeTab'));
     }
