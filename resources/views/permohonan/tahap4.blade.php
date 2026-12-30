@@ -202,12 +202,12 @@
                                 <span class="font-bold text-gray-900">{{ $pewasiat?->nama_lengkap ?? '-' }}</span>
                             </div>
                             <div>
-                                <span class="text-xs text-gray-500 block">Dahulu Bernama:</span>
-                                <span class="text-gray-800">{{ $pewasiat?->dahulu_bernama ?: '-' }}</span>
+                                <span class="text-xs text-gray-500 block">Ganti Nama:</span>
+                                <span class="text-gray-800">{{ $pewasiat?->ganti_nama ?: ($pewasiat?->dahulu_bernama ?: '-') }}</span>
                             </div>
                             <div>
-                                <span class="text-xs text-gray-500 block">Alias:</span>
-                                <span class="text-gray-800">{{ $pewasiat?->alias ?: '-' }}</span>
+                                <span class="text-xs text-gray-500 block">Beda Nama:</span>
+                                <span class="text-gray-800">{{ $pewasiat?->beda_nama ?: ($pewasiat?->alias ?: '-') }}</span>
                             </div>
                             <div>
                                 <span class="text-xs text-gray-500 block">NIK:</span>
@@ -367,6 +367,7 @@
                                         <tr>
                                             <th class="px-3 py-2 w-10">No</th>
                                             <th class="px-3 py-2">Nama Pasangan</th>
+                                            <th class="px-3 py-2">Status</th>
                                             <th class="px-3 py-2">NIK</th>
                                             <th class="px-3 py-2">Jenis Kelamin</th>
                                         </tr>
@@ -376,8 +377,15 @@
                                             <tr>
                                                 <td class="px-3 py-2 text-gray-500">{{ $idx + 1 }}</td>
                                                 <td class="px-3 py-2 font-semibold text-gray-900">{{ $pasangan->nama_lengkap }}</td>
-                                                <td class="px-3 py-2 font-mono text-gray-700">{{ $pasangan->nik ?: '-' }}</td>
-                                                <td class="px-3 py-2 text-gray-700">{{ $pasangan->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan' }}</td>
+                                                <td class="px-3 py-2">
+                                                    @if ($pasangan->isMeninggal())
+                                                        <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Sudah Meninggal</span>
+                                                    @else
+                                                        <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Masih Hidup</span>
+                                                    @endif
+                                                </td>
+                                                <td class="px-3 py-2 font-mono text-gray-700">{{ $pasangan->isMeninggal() ? '-' : ($pasangan->nik ?: '-') }}</td>
+                                                <td class="px-3 py-2 text-gray-700">{{ $pasangan->isMeninggal() ? '-' : ($pasangan->jenis_kelamin === 'L' ? 'Laki-laki' : ($pasangan->jenis_kelamin === 'P' ? 'Perempuan' : '-')) }}</td>
                                             </tr>
                                         @endforeach
                                     </tbody>
@@ -402,6 +410,7 @@
                                         <tr>
                                             <th class="px-3 py-2 w-10">No</th>
                                             <th class="px-3 py-2">Nama Anak Kandung</th>
+                                            <th class="px-3 py-2">Status</th>
                                             <th class="px-3 py-2">NIK</th>
                                             <th class="px-3 py-2">JK</th>
                                             <th class="px-3 py-2">Tempat / Tanggal Lahir</th>
@@ -413,10 +422,17 @@
                                             <tr>
                                                 <td class="px-3 py-2 text-gray-500">{{ $idx + 1 }}</td>
                                                 <td class="px-3 py-2 font-semibold text-gray-900">{{ $anak->nama_lengkap }}</td>
-                                                <td class="px-3 py-2 font-mono text-gray-700">{{ $anak->nik ?: '-' }}</td>
-                                                <td class="px-3 py-2 text-gray-700">{{ $anak->jenis_kelamin === 'L' ? 'L' : 'P' }}</td>
-                                                <td class="px-3 py-2 text-gray-700">{{ $anak->tempat_lahir ?: '-' }}</td>
-                                                <td class="px-3 py-2 text-gray-700">{{ $anak->alamat ?: '-' }}</td>
+                                                <td class="px-3 py-2">
+                                                    @if ($anak->isMeninggal())
+                                                        <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Sudah Meninggal</span>
+                                                    @else
+                                                        <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Masih Hidup</span>
+                                                    @endif
+                                                </td>
+                                                <td class="px-3 py-2 font-mono text-gray-700">{{ $anak->isMeninggal() ? '-' : ($anak->nik ?: '-') }}</td>
+                                                <td class="px-3 py-2 text-gray-700">{{ $anak->isMeninggal() ? '-' : ($anak->jenis_kelamin ?: '-') }}</td>
+                                                <td class="px-3 py-2 text-gray-700">{{ $anak->isMeninggal() ? '-' : ($anak->tempat_lahir ?: '-') }}</td>
+                                                <td class="px-3 py-2 text-gray-700">{{ $anak->isMeninggal() ? '-' : ($anak->alamat ?: '-') }}</td>
                                             </tr>
                                         @endforeach
                                     </tbody>
@@ -484,11 +500,36 @@
                                 'desc' => 'Akta Lahir, KTP dan KK Pasangan dan anak Pewasiat',
                                 'required' => true
                             ],
-                            'dokumen_lainnya' => [
-                                'label' => 'Dokumen Lainnya',
-                                'desc' => 'Dokumen tambahan / pendukung lainnya (Opsional)',
-                                'required' => false
-                            ],
+                        ];
+
+                        if ($pewasiat?->hasDeceasedPasangan() || $dokumens->has('akta_kematian_pasangan')) {
+                            $documentList['akta_kematian_pasangan'] = [
+                                'label' => 'Akta Kematian Pasangan Mendiang',
+                                'desc' => 'Akta Kematian pasangan pewasiat yang telah meninggal dunia',
+                                'required' => $pewasiat?->hasDeceasedPasangan() ?? false,
+                            ];
+                        }
+
+                        if ($pewasiat?->hasDeceasedAnak() || $dokumens->has('akta_kematian_anak')) {
+                            $documentList['akta_kematian_anak'] = [
+                                'label' => 'Akta Kematian Anak Pewasiat',
+                                'desc' => 'Akta Kematian anak pewasiat yang telah meninggal dunia',
+                                'required' => $pewasiat?->hasDeceasedAnak() ?? false,
+                            ];
+                        }
+
+                        if ($pewasiat?->hasPerbedaanNama() || $dokumens->has('penetapan_ganti_beda_nama')) {
+                            $documentList['penetapan_ganti_beda_nama'] = [
+                                'label' => 'Dokumen Penetapan Beda Nama / Ganti Nama',
+                                'desc' => 'Penetapan Pengadilan / Akta Ganti Nama atau Penetapan Beda Nama',
+                                'required' => false,
+                            ];
+                        }
+
+                        $documentList['dokumen_lainnya'] = [
+                            'label' => 'Dokumen Lainnya',
+                            'desc' => 'Dokumen tambahan / pendukung lainnya (Opsional)',
+                            'required' => false
                         ];
                     @endphp
 
@@ -523,12 +564,12 @@
                                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                             Terunggah
                                         </span>
-                                        <a href="{{ route('secure.dokumen.show', $file->id) }}" 
-                                           target="_blank" 
-                                           class="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold rounded-md bg-[#edf4fb] text-[#0066cc] hover:bg-[#d8e9f8] transition">
+                                        <button type="button"
+                                                onclick="window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { title: {{ Js::from($docInfo['label']) }}, subtitle: 'Berkas persyaratan terunggah', url: {{ Js::from(route('secure.dokumen.show', $file->id)) }}, mime: 'application/pdf' } }))"
+                                                class="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold rounded-md bg-[#edf4fb] text-[#0066cc] hover:bg-[#d8e9f8] transition cursor-pointer">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                            <span>Lihat Berkas</span>
-                                        </a>
+                                            <span>Preview Berkas</span>
+                                        </button>
                                     @else
                                         <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
                                             Belum Diunggah
@@ -607,11 +648,11 @@
                                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                             Terunggah
                                         </span>
-                                        <a href="{{ route('secure.voucher.show', $permohonan->voucher->id) }}"
-                                           target="_blank"
-                                           class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-md bg-[#edf4fb] text-[#0066cc] hover:bg-[#d8e9f8] transition">
+                                        <button type="button"
+                                                onclick="window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { title: 'Bukti Pembayaran PNBP', subtitle: 'Voucher {{ $permohonan->voucher->nomor_voucher }}', url: {{ Js::from(route('secure.voucher.show', $permohonan->voucher->id)) }}, mime: {{ Js::from(str_ends_with(strtolower($permohonan->voucher->file_voucher), '.pdf') ? 'application/pdf' : 'image/jpeg') }} } }))"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-md bg-[#edf4fb] text-[#0066cc] hover:bg-[#d8e9f8] transition cursor-pointer">
                                             Lihat Bukti
-                                        </a>
+                                        </button>
                                     </div>
                                 @else
                                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
@@ -830,4 +871,6 @@
             </form>
         </div>
     </div>
+
+    <x-document-preview-modal />
 </x-portal-layout>

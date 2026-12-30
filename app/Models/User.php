@@ -33,6 +33,14 @@ use Illuminate\Notifications\Notifiable;
     'berita_acara_sumpah',
     'id_card_pengacara',
     'alamat_kantor',
+    'kantor_provinsi_kode',
+    'kantor_provinsi_nama',
+    'kantor_kabupaten_kode',
+    'kantor_kabupaten_nama',
+    'kantor_kecamatan',
+    'kantor_kelurahan',
+    'kantor_detail_alamat',
+    'kantor_wilayah_visit',
     'password',
     'role',
 ])]
@@ -289,6 +297,18 @@ class User extends Authenticatable implements MustVerifyEmail
         }
 
         return 'Akun Perorangan';
+    }
+
+    /**
+     * Get human-readable visit zone label for Notaris office location.
+     */
+    public function getKantorWilayahVisitLabelAttribute(): ?string
+    {
+        return match ($this->kantor_wilayah_visit) {
+            'dalam_jawa' => 'Dalam Pulau Jawa',
+            'luar_jawa' => 'Luar Pulau Jawa',
+            default => null,
+        };
     }
 
     /**

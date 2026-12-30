@@ -3,44 +3,7 @@
         Histori Permohonan - Balai Harta Peninggalan
     </x-slot>
 
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
-         x-data="{
-             uploadModalOpen: false,
-             selectedId: null,
-             selectedNomor: '',
-             selectedPewasiat: '',
-             hasExistingProof: false,
-             fileName: '',
-             filePreviewUrl: null,
-             openUploadModal(id, nomor, pewasiat, hasExisting) {
-                 this.selectedId = id;
-                 this.selectedNomor = nomor;
-                 this.selectedPewasiat = pewasiat;
-                 this.hasExistingProof = hasExisting;
-                 this.fileName = '';
-                 this.filePreviewUrl = null;
-                 if (this.$refs.buktiInput) {
-                     this.$refs.buktiInput.value = '';
-                 }
-                 this.uploadModalOpen = true;
-             },
-             handleFileChange(event) {
-                 const file = event.target.files[0];
-                 if (!file) {
-                     this.fileName = '';
-                     this.filePreviewUrl = null;
-                     return;
-                 }
-                 this.fileName = file.name;
-                 if (file.type.startsWith('image/')) {
-                     const reader = new FileReader();
-                     reader.onload = (e) => { this.filePreviewUrl = e.target.result; };
-                     reader.readAsDataURL(file);
-                 } else {
-                     this.filePreviewUrl = null;
-                 }
-             }
-         }">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <!-- Header -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
@@ -53,7 +16,7 @@
             </div>
 
             @if (Auth::user()?->canAccessNotarisServices())
-                <a href="{{ route('permohonan.create') }}" 
+                <a href="{{ route('permohonan.create') }}"
                    class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0066d6] hover:bg-[#0055b8] text-white font-semibold text-xs sm:text-sm rounded-xl shadow-sm transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15" />
@@ -132,7 +95,7 @@
                         @endif
                     </p>
                     @if (Auth::user()?->canAccessNotarisServices())
-                        <a href="{{ route('permohonan.create') }}" 
+                        <a href="{{ route('permohonan.create') }}"
                            class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0066d6] hover:bg-[#0055b8] text-white font-bold text-xs rounded-xl shadow-sm transition">
                             <svg class="w-4 h-4 stroke-[2.2]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -202,51 +165,61 @@
                                     </td>
                                     <td class="px-5 py-4 text-center align-middle whitespace-nowrap">
                                         @php
-                                            $hasBuktiBayar = ! empty($p->voucher?->file_voucher);
+                                            $showScheduleAction = $p->canPemohonChooseSchedule();
+                                            $showSidangRoom = ($p->jadwal_pembukaan || $p->sidangRoom?->status === 'berlangsung') && ! in_array($p->status, ['draft', 'ditolak'], true);
                                         @endphp
                                         <div class="inline-flex items-center justify-center gap-2 flex-wrap">
-                                            @if ($p->canPemohonChooseSchedule())
-                                                <a href="{{ route('permohonan.jadwal', $p->id) }}"
-                                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-lg transition {{ $p->jadwal_pembukaan ? 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100' : 'bg-[#0c2a55] text-white hover:bg-[#103873] shadow-xs' }}">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
+                                            @if ($p->status === 'draft')
+                                                <a href="{{ $p->nextDraftRoute() }}"
+                                                   class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[11px] font-bold rounded-lg bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                                                     </svg>
-                                                    <span>{{ $p->jadwal_pembukaan ? 'Ubah Jadwal' : 'Pilih Jadwal' }}</span>
+                                                    <span>Lanjutkan Input</span>
                                                 </a>
-                                            @elseif ($p->jadwal_pembukaan)
-                                                <a href="{{ route('permohonan.jadwal', $p->id) }}"
-                                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition">
-                                                    <span>Lihat Jadwal</span>
-                                                </a>
-                                            @endif
-                                            @if (($p->jadwal_pembukaan || $p->sidangRoom?->status === 'berlangsung') && ! in_array($p->status, ['draft', 'ditolak'], true))
-                                                <a href="{{ route('sidang.room', $p->id) }}"
-                                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-lg transition {{ $p->sidangRoom?->status === 'berlangsung' ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs' : 'bg-[#1d68d8] hover:bg-blue-700 text-white shadow-xs' }}">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+                                            @elseif ($p->status === 'revisi')
+                                                <a href="{{ route('permohonan.revisi', $p->id) }}"
+                                                   class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[11px] font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
                                                     </svg>
-                                                    <span>Masuk Ruang Sidang</span>
+                                                    <span>Input Revisi</span>
                                                 </a>
-                                            @endif
-                                            @if ($hasBuktiBayar)
-                                                <a href="{{ route('secure.voucher.show', $p->voucher->id) }}"
-                                                   target="_blank"
-                                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100 transition">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            @elseif ($p->status === 'selesai')
+                                                <a href="{{ route('permohonan.unduh-dokumen', $p->id) }}"
+                                                   class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
                                                     </svg>
-                                                    <span>Lihat Bukti</span>
+                                                    <span>Unduh Dokumen</span>
                                                 </a>
+                                            @elseif ($showScheduleAction || $showSidangRoom)
+                                                @if ($showScheduleAction)
+                                                    <a href="{{ route('permohonan.jadwal', $p->id) }}"
+                                                       class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-lg transition {{ $p->jadwal_pembukaan ? 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100' : 'bg-[#0c2a55] text-white hover:bg-[#103873] shadow-xs' }}">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
+                                                        </svg>
+                                                        <span>{{ $p->jadwal_pembukaan ? 'Ubah Jadwal' : 'Pilih Jadwal' }}</span>
+                                                    </a>
+                                                @elseif ($p->jadwal_pembukaan)
+                                                    <a href="{{ route('permohonan.jadwal', $p->id) }}"
+                                                       class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition">
+                                                        <span>Lihat Jadwal</span>
+                                                    </a>
+                                                @endif
+                                                @if ($showSidangRoom)
+                                                    <a href="{{ route('sidang.room', $p->id) }}"
+                                                       class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-lg transition {{ $p->sidangRoom?->status === 'berlangsung' ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs' : 'bg-[#1d68d8] hover:bg-blue-700 text-white shadow-xs' }}">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+                                                        </svg>
+                                                        <span>Masuk Ruang Sidang</span>
+                                                    </a>
+                                                @endif
+                                            @else
+                                                <span class="text-gray-400 font-semibold">-</span>
                                             @endif
-                                            <button type="button"
-                                                    @click="openUploadModal({{ $p->id }}, @js($p->nomor_permohonan), @js($p->pewasiat?->nama_lengkap ?? '-'), @js($hasBuktiBayar))"
-                                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold rounded-lg transition cursor-pointer {{ $hasBuktiBayar ? 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200' : 'bg-[#0066d6] text-white hover:bg-[#0055b8] shadow-xs' }}">
-                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-                                                </svg>
-                                                <span>{{ $hasBuktiBayar ? 'Ganti Bukti' : 'Upload Bukti Bayar' }}</span>
-                                            </button>
                                         </div>
                                     </td>
                                 </tr>
@@ -261,83 +234,6 @@
                     </div>
                 @endif
             @endif
-        </div>
-
-        <!-- Modal Upload Foto Bukti Bayar -->
-        <div x-show="uploadModalOpen"
-             x-cloak
-             class="fixed inset-0 z-50 overflow-y-auto bg-gray-900/60 backdrop-blur-xs flex items-center justify-center p-4"
-             @keydown.escape.window="uploadModalOpen = false">
-            <div @click.away="uploadModalOpen = false"
-                 class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-5">
-                <div class="flex items-start justify-between gap-3 pb-3 border-b border-gray-100">
-                    <div>
-                        <h3 class="text-base font-bold text-[#0c2a55]" x-text="hasExistingProof ? 'Ganti Foto Bukti Bayar' : 'Upload Foto Bukti Bayar'"></h3>
-                        <p class="text-xs text-gray-500 mt-0.5">
-                            Permohonan <span class="font-mono font-semibold text-gray-800" x-text="selectedNomor"></span>
-                        </p>
-                    </div>
-                    <button type="button" @click="uploadModalOpen = false" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg cursor-pointer">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-                    </button>
-                </div>
-
-                <form method="POST"
-                      :action="selectedId ? '/permohonan/' + selectedId + '/bukti-bayar' : '#'"
-                      enctype="multipart/form-data"
-                      class="space-y-4">
-                    @csrf
-
-                    <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs">
-                        <span class="text-gray-500">Pewasiat:</span>
-                        <span class="font-semibold text-gray-800 ml-1" x-text="selectedPewasiat"></span>
-                    </div>
-
-                    <div>
-                        <label for="modal_bukti_bayar" class="block text-xs font-semibold text-gray-700 mb-1.5">
-                            Foto / Dokumen Bukti Pembayaran <span class="text-red-500">*</span>
-                        </label>
-                        <input id="modal_bukti_bayar"
-                               x-ref="buktiInput"
-                               name="bukti_bayar"
-                               type="file"
-                               accept="image/jpeg,image/png,image/jpg,application/pdf"
-                               required
-                               @change="handleFileChange($event)"
-                               class="hidden" />
-                        <label for="modal_bukti_bayar"
-                               class="flex flex-col items-center justify-center px-4 py-6 border-2 border-dashed border-blue-300 hover:border-[#0066d6] bg-blue-50/20 hover:bg-blue-50/50 rounded-xl cursor-pointer transition text-center">
-                            <template x-if="filePreviewUrl">
-                                <img :src="filePreviewUrl" alt="Preview Bukti Bayar" class="max-h-40 rounded-lg border border-gray-200 mb-2 object-contain" />
-                            </template>
-                            <template x-if="!filePreviewUrl">
-                                <div class="w-10 h-10 rounded-full bg-blue-100 text-[#0066d6] flex items-center justify-center mb-2">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
-                                    </svg>
-                                </div>
-                            </template>
-                            <span x-show="!fileName" class="text-xs font-semibold text-gray-700">
-                                Klik untuk pilih foto bukti bayar
-                            </span>
-                            <span x-show="fileName" x-text="fileName" class="text-xs font-bold text-[#0066d6] break-all"></span>
-                            <span class="text-[10px] text-gray-400 mt-1">Format JPG, JPEG, PNG, atau PDF (Maks. 5MB)</span>
-                        </label>
-                    </div>
-
-                    <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-gray-100">
-                        <button type="button"
-                                @click="uploadModalOpen = false"
-                                class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition cursor-pointer">
-                            Batal
-                        </button>
-                        <button type="submit"
-                                class="px-4 py-2 rounded-xl bg-[#0066d6] hover:bg-[#0055b8] text-white text-xs font-bold shadow-xs transition cursor-pointer">
-                            Simpan Bukti Bayar
-                        </button>
-                    </div>
-                </form>
-            </div>
         </div>
     </div>
 </x-portal-layout>

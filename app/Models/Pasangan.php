@@ -14,6 +14,7 @@ class Pasangan extends Model
     protected $fillable = [
         'pewasiat_id',
         'nama_lengkap',
+        'status_kehidupan',
         'nik',
         'jenis_kelamin',
         'tempat_lahir',
@@ -40,6 +41,14 @@ class Pasangan extends Model
             'tanggal_kawin' => 'date',
             'tanggal_bukti_perkawinan' => 'date',
         ];
+    }
+
+    /**
+     * Determine whether this spouse is deceased.
+     */
+    public function isMeninggal(): bool
+    {
+        return $this->status_kehidupan === 'meninggal';
     }
 
     /**

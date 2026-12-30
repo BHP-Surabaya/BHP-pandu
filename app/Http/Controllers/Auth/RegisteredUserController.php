@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\WilayahIndonesiaService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,9 @@ class RegisteredUserController extends Controller
         $isNotaris = $request->pekerjaan_select === 'Notaris' || $request->pekerjaan === 'Notaris';
         $isPengacara = in_array($request->pekerjaan_select, ['Pengacara', 'Advokat']) || in_array($request->pekerjaan, ['Pengacara', 'Advokat']);
 
+        $hasStructuredKantor = $isNotaris && $request->filled('kantor_provinsi_kode');
+        $validProvinceCodes = array_column(WilayahIndonesiaService::provinces(), 'kode');
+
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
@@ -45,7 +49,12 @@ class RegisteredUserController extends Controller
             'ba_sumpah_notaris' => [Rule::requiredIf($isNotaris), 'nullable', 'file', 'mimes:pdf', 'max:25600'],
             'berita_acara_sumpah' => [Rule::requiredIf($isPengacara), 'nullable', 'file', 'mimes:pdf', 'max:25600'],
             'id_card_pengacara' => [Rule::requiredIf($isPengacara), 'nullable', 'file', 'mimes:pdf', 'max:25600'],
-            'alamat_kantor' => [Rule::requiredIf($isNotaris || $isPengacara), 'nullable', 'string', 'max:1000'],
+            'kantor_provinsi_kode' => [Rule::requiredIf($isNotaris && ! $request->filled('alamat_kantor')), 'nullable', 'string', Rule::in($validProvinceCodes)],
+            'kantor_kabupaten_kode' => [Rule::requiredIf($hasStructuredKantor), 'nullable', 'string', 'max:10'],
+            'kantor_kecamatan' => ['nullable', 'string', 'max:150'],
+            'kantor_kelurahan' => ['nullable', 'string', 'max:150'],
+            'kantor_detail_alamat' => [Rule::requiredIf($hasStructuredKantor), 'nullable', 'string', 'max:500'],
+            'alamat_kantor' => [Rule::requiredIf(($isNotaris && ! $hasStructuredKantor) || $isPengacara), 'nullable', 'string', 'max:1000'],
             'alamat_ktp' => ['required', 'string'],
             'alamat_domisili' => ['required_without:domisili_sama_ktp', 'nullable', 'string'],
             'domisili_sama_ktp' => ['nullable'],
@@ -78,8 +87,43 @@ class RegisteredUserController extends Controller
             'id_card_pengacara.mimes' => 'Format berkas ID Card Pengacara wajib berupa PDF.',
             'id_card_pengacara.max' => 'Ukuran berkas ID Card Pengacara maksimal 25MB.',
             'id_card_pengacara.uploaded' => 'Berkas ID Card Pengacara gagal diunggah. Pastikan ukuran berkas di bawah 25MB dan file tidak rusak.',
+            'kantor_provinsi_kode.required' => 'Provinsi alamat kantor notaris wajib dipilih.',
+            'kantor_kabupaten_kode.required' => 'Kabupaten / Kota alamat kantor notaris wajib dipilih.',
+            'kantor_detail_alamat.required' => 'Detail jalan/nomor alamat kantor notaris wajib diisi.',
             'alamat_kantor.required' => 'Alamat kantor wajib diisi untuk pendaftar Notaris atau Pengacara.',
         ]);
+
+        $kantorProvinsiKode = null;
+        $kantorProvinsiNama = null;
+        $kantorKabupatenKode = null;
+        $kantorKabupatenNama = null;
+        $kantorKecamatan = null;
+        $kantorKelurahan = null;
+        $kantorDetailAlamat = null;
+        $kantorWilayahVisit = null;
+
+        if ($hasStructuredKantor) {
+            $provinsi = WilayahIndonesiaService::findProvince((string) $request->input('kantor_provinsi_kode'));
+            $kabupaten = WilayahIndonesiaService::findRegency(
+                (string) $request->input('kantor_provinsi_kode'),
+                (string) $request->input('kantor_kabupaten_kode')
+            );
+
+            if ($kabupaten === null) {
+                throw ValidationException::withMessages([
+                    'kantor_kabupaten_kode' => 'Kabupaten / Kota yang dipilih tidak sesuai dengan provinsi.',
+                ]);
+            }
+
+            $kantorProvinsiKode = $provinsi['kode'];
+            $kantorProvinsiNama = $provinsi['nama'];
+            $kantorKabupatenKode = $kabupaten['kode'];
+            $kantorKabupatenNama = $kabupaten['nama'];
+            $kantorKecamatan = trim((string) $request->input('kantor_kecamatan')) ?: null;
+            $kantorKelurahan = trim((string) $request->input('kantor_kelurahan')) ?: null;
+            $kantorDetailAlamat = trim((string) $request->input('kantor_detail_alamat'));
+            $kantorWilayahVisit = $provinsi['wilayah_visit'];
+        }
 
         $pekerjaan = $request->pekerjaan;
         if (blank($pekerjaan)) {
@@ -111,7 +155,22 @@ class RegisteredUserController extends Controller
             $idCardPengacaraPath = $request->file('id_card_pengacara')->store('id_card_pengacara', 'local');
         }
 
-        $alamatKantor = ($isNotaris || $isPengacara) ? $request->alamat_kantor : null;
+        if ($hasStructuredKantor) {
+            $alamatKantor = WilayahIndonesiaService::formatFullAddress(
+                $kantorDetailAlamat,
+                $kantorKelurahan,
+                $kantorKecamatan,
+                $kantorKabupatenNama,
+                $kantorProvinsiNama,
+            );
+        } elseif ($isNotaris || $isPengacara) {
+            $alamatKantor = $request->alamat_kantor;
+            if ($isNotaris && filled($alamatKantor)) {
+                $kantorWilayahVisit = WilayahIndonesiaService::inferWilayahVisitFromAddress($alamatKantor);
+            }
+        } else {
+            $alamatKantor = null;
+        }
 
         $jenisAkun = 'perorangan';
         $statusVerifikasi = 'terverifikasi';
@@ -143,6 +202,14 @@ class RegisteredUserController extends Controller
             'berita_acara_sumpah' => $baSumpahPath,
             'id_card_pengacara' => $idCardPengacaraPath,
             'alamat_kantor' => $alamatKantor,
+            'kantor_provinsi_kode' => $kantorProvinsiKode,
+            'kantor_provinsi_nama' => $kantorProvinsiNama,
+            'kantor_kabupaten_kode' => $kantorKabupatenKode,
+            'kantor_kabupaten_nama' => $kantorKabupatenNama,
+            'kantor_kecamatan' => $kantorKecamatan,
+            'kantor_kelurahan' => $kantorKelurahan,
+            'kantor_detail_alamat' => $kantorDetailAlamat,
+            'kantor_wilayah_visit' => $kantorWilayahVisit,
             'password' => Hash::make($request->password),
             'role' => 'pemohon',
         ]);

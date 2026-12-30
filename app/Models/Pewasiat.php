@@ -16,7 +16,9 @@ class Pewasiat extends Model
         'permohonan_id',
         'nama_lengkap',
         'dahulu_bernama',
+        'ganti_nama',
         'alias',
+        'beda_nama',
         'nik',
         'jenis_kelamin',
         'tempat_lahir',
@@ -69,6 +71,33 @@ class Pewasiat extends Model
     public function pasangans(): HasMany
     {
         return $this->hasMany(Pasangan::class);
+    }
+
+    /**
+     * Determine whether pewasiat has ganti nama or beda nama recorded.
+     */
+    public function hasPerbedaanNama(): bool
+    {
+        return filled($this->ganti_nama)
+            || filled($this->beda_nama)
+            || filled($this->dahulu_bernama)
+            || filled($this->alias);
+    }
+
+    /**
+     * Determine whether any spouse is marked as deceased.
+     */
+    public function hasDeceasedPasangan(): bool
+    {
+        return $this->pasangans->contains(fn (Pasangan $pasangan): bool => $pasangan->isMeninggal());
+    }
+
+    /**
+     * Determine whether any child is marked as deceased.
+     */
+    public function hasDeceasedAnak(): bool
+    {
+        return $this->ahliWaris->contains(fn (AhliWaris $anak): bool => $anak->isMeninggal());
     }
 
     /**

@@ -224,10 +224,22 @@
                         </div>
 
                         <div>
-                            <p class="text-gray-400 font-medium">Alamat Kantor Profesi</p>
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-gray-400 font-medium">Alamat Kantor Profesi</p>
+                                @if ($user->kantor_wilayah_visit_label)
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $user->kantor_wilayah_visit === 'luar_jawa' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200' }}">
+                                        {{ $user->kantor_wilayah_visit_label }}
+                                    </span>
+                                @endif
+                            </div>
                             <p class="font-medium text-gray-800 mt-0.5 leading-relaxed bg-blue-50/60 p-2.5 rounded-xl border border-blue-100 text-blue-950 font-semibold">
                                 {{ $user->alamat_kantor ?: 'Belum dilampirkan' }}
                             </p>
+                            @if ($user->kantor_kabupaten_nama || $user->kantor_provinsi_nama)
+                                <p class="text-[11px] text-gray-500 mt-1">
+                                    Wilayah: {{ collect([$user->kantor_kabupaten_nama, $user->kantor_provinsi_nama])->filter()->implode(', ') }}
+                                </p>
+                            @endif
                         </div>
                     </div>
                 </div>

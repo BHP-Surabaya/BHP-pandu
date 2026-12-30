@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\PnbpPaymentReminderMail;
 use App\Models\Permohonan;
 use App\Models\Voucher;
+use App\Notifications\PemohonInboxNotification;
 use App\Services\AuditLogger;
 use App\Services\WorkingDaySlaService;
 use Carbon\Carbon;
@@ -316,6 +317,14 @@ class BendaharaPnbpController extends Controller
         $voucher->forceFill($voucherUpdate)->save();
 
         $bendahara = $request->user();
+        if ($permohonan->user) {
+            $permohonan->user->notify(PemohonInboxNotification::pnbpReminder(
+                permohonan: $permohonan,
+                voucher: $voucher,
+                senderName: $bendahara?->name ?? 'Bendahara Penerimaan BHP',
+            ));
+        }
+
         AuditLogger::log(
             action: 'kirim_reminder_pnbp',
             permohonan: $permohonan,

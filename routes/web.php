@@ -15,11 +15,17 @@ use App\Http\Controllers\Petugas\PetugasGatewayController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SecureDocumentController;
 use App\Http\Controllers\SidangRoomController;
+use App\Http\Controllers\WilayahController;
 use App\Models\Permohonan;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return redirect()->route('login');
+});
+
+Route::prefix('ajax/wilayah')->name('ajax.wilayah.')->group(function () {
+    Route::get('/provinsi', [WilayahController::class, 'provinsi'])->name('provinsi');
+    Route::get('/kabupaten/{provinsiKode}', [WilayahController::class, 'kabupaten'])->name('kabupaten');
 });
 
 Route::get('/dashboard', function () {
@@ -180,6 +186,8 @@ Route::middleware(['auth', 'role:bendahara,bendahara_penerimaan'])->prefix('bend
 
 Route::middleware('auth')->group(function () {
     Route::get('/notifikasi', [NotificationInboxController::class, 'index'])->name('notifications.index');
+    Route::get('/inbox', [NotificationInboxController::class, 'index'])->name('inbox.index');
+    Route::post('/notifikasi/dibaca-semua', [NotificationInboxController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::post('/notifikasi/{notification}/dibaca', [NotificationInboxController::class, 'markAsRead'])->name('notifications.read');
 });
 
@@ -195,6 +203,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/permohonan/{permohonan}/tahap-3', [PermohonanWasiatController::class, 'storeTahap3'])->name('permohonan.tahap3.store');
     Route::get('/permohonan/{permohonan}/tahap-4', [PermohonanWasiatController::class, 'tahap4'])->name('permohonan.tahap4');
     Route::post('/permohonan/{permohonan}/tahap-4', [PermohonanWasiatController::class, 'storeTahap4'])->name('permohonan.tahap4.store');
+    Route::get('/permohonan/{permohonan}/revisi', [PermohonanWasiatController::class, 'revisi'])->name('permohonan.revisi');
+    Route::post('/permohonan/{permohonan}/revisi', [PermohonanWasiatController::class, 'storeRevisi'])->name('permohonan.revisi.store');
+    Route::get('/permohonan/{permohonan}/unduh-dokumen', [PermohonanWasiatController::class, 'unduhDokumen'])->name('permohonan.unduh-dokumen');
     Route::post('/permohonan/{permohonan}/bukti-bayar', [PermohonanWasiatController::class, 'uploadBuktiBayar'])->name('permohonan.bukti-bayar');
     Route::get('/permohonan/{permohonan}/jadwal', [PermohonanWasiatController::class, 'jadwal'])->name('permohonan.jadwal');
     Route::post('/permohonan/{permohonan}/jadwal', [PermohonanWasiatController::class, 'storeJadwal'])->name('permohonan.jadwal.store');

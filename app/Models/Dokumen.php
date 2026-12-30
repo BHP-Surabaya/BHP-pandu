@@ -14,14 +14,21 @@ class Dokumen extends Model
         'permohonan_id',
         'jenis_dokumen',
         'file_path',
+        'original_name',
         'sudah_barcode',
         'status',
+        'is_revisi',
+        'revisi_ke',
+        'is_active',
     ];
 
     protected function casts(): array
     {
         return [
             'sudah_barcode' => 'boolean',
+            'is_revisi' => 'boolean',
+            'revisi_ke' => 'integer',
+            'is_active' => 'boolean',
         ];
     }
 

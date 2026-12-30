@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Petugas;
 
 use App\Http\Controllers\Controller;
 use App\Models\Permohonan;
+use App\Notifications\PemohonInboxNotification;
 use App\Services\AuditLogger;
 use App\Services\VerifikasiChecklistService;
 use App\Services\WorkingDaySlaService;
@@ -176,13 +177,22 @@ class PetugasDashboardController extends Controller
 
             $pesan = "Permohonan {$permohonan->nomor_permohonan} lolos seluruh verifikasi dan dilanjutkan ke tahap Kurator Muda.";
         } elseif ($result['status'] === 'revisi') {
+            $catatanRevisi = $result['catatan_revisi'] ?? 'Terdapat kekurangan berkas persyaratan. Silakan periksa kembali dan unggah ulang.';
             $permohonan->update([
                 'status' => 'revisi',
                 'diverifikasi_oleh' => auth()->user()?->name ?? 'Kurator Pertama',
                 'tanggal_diverifikasi' => now(),
                 'catatan_petugas' => null,
-                'catatan_revisi' => $result['catatan_revisi'] ?? 'Terdapat kekurangan berkas persyaratan. Silakan periksa kembali dan unggah ulang.',
+                'catatan_revisi' => $catatanRevisi,
             ]);
+
+            if ($permohonan->user) {
+                $permohonan->user->notify(PemohonInboxNotification::revisiBerkas(
+                    permohonan: $permohonan,
+                    catatanRevisi: $catatanRevisi,
+                    senderName: auth()->user()?->name ?? 'Kurator Keperdataan Pertama',
+                ));
+            }
 
             $pesan = "Permohonan {$permohonan->nomor_permohonan} dikembalikan kepada pemohon beserta keterangan perbaikan.";
         } else {

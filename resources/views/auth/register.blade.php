@@ -83,10 +83,97 @@
                 alamatKtp: @js(old('alamat_ktp', '')),
                 domisiliSamaKtp: @js(old('domisili_sama_ktp') ? true : false),
                 alamatDomisili: @js(old('alamat_domisili', old('domisili_sama_ktp') ? old('alamat_ktp', '') : '')),
-                init() {
+                provinsiList: [],
+                kabupatenList: [],
+                loadingProvinsi: false,
+                loadingKabupaten: false,
+                kantorProvinsiKode: @js(old('kantor_provinsi_kode', '')),
+                kantorKabupatenKode: @js(old('kantor_kabupaten_kode', '')),
+                kantorKecamatan: @js(old('kantor_kecamatan', '')),
+                kantorKelurahan: @js(old('kantor_kelurahan', '')),
+                kantorDetailAlamat: @js(old('kantor_detail_alamat', '')),
+                kantorWilayahVisit: '',
+                kantorWilayahVisitLabel: '',
+                async init() {
                     if (this.domisiliSamaKtp) {
                         this.alamatDomisili = this.alamatKtp;
                     }
+                    await this.loadProvinsi();
+                    if (this.kantorProvinsiKode) {
+                        await this.loadKabupaten(this.kantorProvinsiKode, true);
+                    }
+                },
+                async loadProvinsi() {
+                    if (this.provinsiList.length > 0 || this.loadingProvinsi) {
+                        return;
+                    }
+                    this.loadingProvinsi = true;
+                    try {
+                        const response = await fetch('{{ route('ajax.wilayah.provinsi') }}', {
+                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                        });
+                        if (response.ok) {
+                            const payload = await response.json();
+                            this.provinsiList = payload.data || [];
+                            this.syncSelectedProvinceMeta();
+                        }
+                    } catch (e) {
+                        console.error('Gagal memuat daftar provinsi', e);
+                    } finally {
+                        this.loadingProvinsi = false;
+                    }
+                },
+                syncSelectedProvinceMeta() {
+                    const selected = this.provinsiList.find((p) => p.kode === this.kantorProvinsiKode);
+                    this.kantorWilayahVisit = selected ? selected.wilayah_visit : '';
+                    this.kantorWilayahVisitLabel = selected ? selected.wilayah_visit_label : '';
+                },
+                async onProvinsiChange() {
+                    this.kantorKabupatenKode = '';
+                    this.kabupatenList = [];
+                    this.syncSelectedProvinceMeta();
+                    if (this.kantorProvinsiKode) {
+                        await this.loadKabupaten(this.kantorProvinsiKode, false);
+                    }
+                },
+                async loadKabupaten(provinsiKode, preserveSelected = false) {
+                    if (!provinsiKode) {
+                        this.kabupatenList = [];
+                        return;
+                    }
+                    this.loadingKabupaten = true;
+                    try {
+                        const url = '{{ url('/ajax/wilayah/kabupaten') }}/' + encodeURIComponent(provinsiKode);
+                        const response = await fetch(url, {
+                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                        });
+                        if (response.ok) {
+                            const payload = await response.json();
+                            this.kabupatenList = payload.data || [];
+                            if (payload.provinsi) {
+                                this.kantorWilayahVisit = payload.provinsi.wilayah_visit || '';
+                                this.kantorWilayahVisitLabel = payload.provinsi.wilayah_visit_label || '';
+                            }
+                            if (!preserveSelected) {
+                                this.kantorKabupatenKode = '';
+                            }
+                        }
+                    } catch (e) {
+                        console.error('Gagal memuat daftar kabupaten/kota', e);
+                    } finally {
+                        this.loadingKabupaten = false;
+                    }
+                },
+                get formattedAlamatKantorNotaris() {
+                    const prov = this.provinsiList.find((p) => p.kode === this.kantorProvinsiKode)?.nama || '';
+                    const kab = this.kabupatenList.find((k) => k.kode === this.kantorKabupatenKode)?.nama || '';
+                    const parts = [];
+                    if (this.kantorDetailAlamat.trim()) parts.push(this.kantorDetailAlamat.trim());
+                    if (this.kantorKelurahan.trim()) parts.push('Kel. ' + this.kantorKelurahan.trim());
+                    if (this.kantorKecamatan.trim()) parts.push('Kec. ' + this.kantorKecamatan.trim());
+                    if (kab) parts.push(kab);
+                    if (prov) parts.push(prov);
+                    return parts.join(', ');
                 },
                 toggleDomisiliSamaKtp() {
                     if (this.domisiliSamaKtp) {
@@ -432,18 +519,139 @@
                                 </div>
                             </div>
 
-                            <!-- Alamat Kantor Notaris -->
-                            <div>
-                                <label for="alamat_kantor" class="block text-xs font-semibold text-gray-700 mb-1">
-                                    Alamat Kantor Notaris <span class="text-red-500">*</span>
-                                </label>
-                                <textarea id="alamat_kantor" 
-                                          name="alamat_kantor" 
-                                          rows="2" 
-                                          :disabled="selectedPekerjaan !== 'Notaris'"
-                                          :required="selectedPekerjaan === 'Notaris'"
-                                          placeholder="Alamat lengkap kantor notaris (Jalan, Nomor, Kelurahan/Desa, Kecamatan, Kota/Kabupaten, Kode Pos)"
-                                          class="w-full px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0066d6]/20 focus:border-[#0066d6] transition resize-y @error('alamat_kantor') border-red-500 @enderror">{{ old('alamat_kantor') }}</textarea>
+                            <!-- Alamat Kantor Notaris (AJAX Wilayah untuk Penjadwalan Dalam/Luar Pulau Jawa) -->
+                            <div class="space-y-3 pt-1">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label class="block text-xs font-semibold text-gray-700">
+                                        Alamat Kantor Notaris <span class="text-red-500">*</span>
+                                    </label>
+                                    <template x-if="kantorWilayahVisit">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border"
+                                              :class="kantorWilayahVisit === 'dalam_jawa' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-900 border-amber-200'">
+                                            <span class="w-1.5 h-1.5 rounded-full" :class="kantorWilayahVisit === 'dalam_jawa' ? 'bg-emerald-500' : 'bg-amber-500'"></span>
+                                            <span>Zona Visit: <span x-text="kantorWilayahVisitLabel"></span></span>
+                                        </span>
+                                    </template>
+                                </div>
+                                <p class="text-[11px] text-gray-500 leading-relaxed">
+                                    Pilih Provinsi dan Kabupaten/Kota kantor notaris secara dinamis. Data wilayah digunakan untuk pemilahan penjadwalan visit <strong>Dalam Pulau Jawa</strong> dan <strong>Luar Pulau Jawa</strong>.
+                                </p>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <!-- Provinsi (AJAX) -->
+                                    <div>
+                                        <label for="kantor_provinsi_kode" class="block text-[11px] font-semibold text-gray-700 mb-1">
+                                            Provinsi <span class="text-red-500">*</span>
+                                        </label>
+                                        <div class="relative">
+                                            <select id="kantor_provinsi_kode"
+                                                    name="kantor_provinsi_kode"
+                                                    x-model="kantorProvinsiKode"
+                                                    @change="onProvinsiChange()"
+                                                    :disabled="selectedPekerjaan !== 'Notaris' || loadingProvinsi"
+                                                    :required="selectedPekerjaan === 'Notaris'"
+                                                    class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#0066d6]/20 focus:border-[#0066d6] transition appearance-none cursor-pointer @error('kantor_provinsi_kode') border-red-500 @enderror">
+                                                <option value="" x-text="loadingProvinsi ? 'Memuat daftar provinsi...' : '-- Pilih Provinsi --'"></option>
+                                                <template x-for="prov in provinsiList" :key="prov.kode">
+                                                    <option :value="prov.kode" :selected="prov.kode === kantorProvinsiKode" x-text="prov.nama"></option>
+                                                </template>
+                                            </select>
+                                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-500">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                                </svg>
+                                            </div>
+                                        </div>
+                                        @error('kantor_provinsi_kode')
+                                            <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+
+                                    <!-- Kabupaten / Kota (AJAX) -->
+                                    <div>
+                                        <label for="kantor_kabupaten_kode" class="block text-[11px] font-semibold text-gray-700 mb-1">
+                                            Kabupaten / Kota <span class="text-red-500">*</span>
+                                        </label>
+                                        <div class="relative">
+                                            <select id="kantor_kabupaten_kode"
+                                                    name="kantor_kabupaten_kode"
+                                                    x-model="kantorKabupatenKode"
+                                                    :disabled="selectedPekerjaan !== 'Notaris' || !kantorProvinsiKode || loadingKabupaten"
+                                                    :required="selectedPekerjaan === 'Notaris'"
+                                                    class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#0066d6]/20 focus:border-[#0066d6] transition appearance-none cursor-pointer disabled:bg-gray-100 disabled:text-gray-400 @error('kantor_kabupaten_kode') border-red-500 @enderror">
+                                                <option value="" x-text="loadingKabupaten ? 'Memuat kabupaten/kota...' : (!kantorProvinsiKode ? '-- Pilih Provinsi Dahulu --' : '-- Pilih Kabupaten / Kota --')"></option>
+                                                <template x-for="kab in kabupatenList" :key="kab.kode">
+                                                    <option :value="kab.kode" :selected="kab.kode === kantorKabupatenKode" x-text="kab.nama"></option>
+                                                </template>
+                                            </select>
+                                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-500">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                                </svg>
+                                            </div>
+                                        </div>
+                                        @error('kantor_kabupaten_kode')
+                                            <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+
+                                    <!-- Kecamatan -->
+                                    <div>
+                                        <label for="kantor_kecamatan" class="block text-[11px] font-semibold text-gray-700 mb-1">
+                                            Kecamatan
+                                        </label>
+                                        <input id="kantor_kecamatan"
+                                               name="kantor_kecamatan"
+                                               type="text"
+                                               x-model="kantorKecamatan"
+                                               :disabled="selectedPekerjaan !== 'Notaris'"
+                                               placeholder="Contoh: Gubeng"
+                                               class="w-full px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0066d6]/20 focus:border-[#0066d6] transition" />
+                                    </div>
+
+                                    <!-- Kelurahan / Desa -->
+                                    <div>
+                                        <label for="kantor_kelurahan" class="block text-[11px] font-semibold text-gray-700 mb-1">
+                                            Kelurahan / Desa
+                                        </label>
+                                        <input id="kantor_kelurahan"
+                                               name="kantor_kelurahan"
+                                               type="text"
+                                               x-model="kantorKelurahan"
+                                               :disabled="selectedPekerjaan !== 'Notaris'"
+                                               placeholder="Contoh: Airlangga"
+                                               class="w-full px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0066d6]/20 focus:border-[#0066d6] transition" />
+                                    </div>
+                                </div>
+
+                                <!-- Detail Jalan & Nomor -->
+                                <div>
+                                    <label for="kantor_detail_alamat" class="block text-[11px] font-semibold text-gray-700 mb-1">
+                                        Detail Jalan, Nomor Gedung &amp; Kode Pos <span class="text-red-500">*</span>
+                                    </label>
+                                    <textarea id="kantor_detail_alamat"
+                                              name="kantor_detail_alamat"
+                                              rows="2"
+                                              x-model="kantorDetailAlamat"
+                                              :disabled="selectedPekerjaan !== 'Notaris'"
+                                              :required="selectedPekerjaan === 'Notaris'"
+                                              placeholder="Contoh: Jl. Dharmahusada Indah No. 12, Kode Pos 60115"
+                                              class="w-full px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0066d6]/20 focus:border-[#0066d6] transition resize-y @error('kantor_detail_alamat') border-red-500 @enderror"></textarea>
+                                    @error('kantor_detail_alamat')
+                                        <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
+                                    @enderror
+                                </div>
+
+                                <input type="hidden"
+                                       name="alamat_kantor"
+                                       :disabled="selectedPekerjaan !== 'Notaris'"
+                                       :value="formattedAlamatKantorNotaris" />
+
+                                <div x-show="formattedAlamatKantorNotaris" x-cloak class="p-2.5 rounded-lg bg-white/90 border border-blue-200/80 text-[11px] text-gray-600">
+                                    <span class="font-semibold text-[#0c2a55]">Pratinjau Alamat Kantor:</span>
+                                    <span x-text="formattedAlamatKantorNotaris"></span>
+                                </div>
+
                                 @error('alamat_kantor')
                                     <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
                                 @enderror

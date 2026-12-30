@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Petugas;
 
 use App\Http\Controllers\Controller;
 use App\Models\Permohonan;
+use App\Notifications\PemohonInboxNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -230,12 +231,19 @@ class PetugasGatewayController extends Controller
         ]);
 
         // Jika terdapat permohonan riil di database dengan nomor yang sama, perbarui statusnya
-        $permohonan = Permohonan::where('nomor_permohonan', $targetItem['nomor_layanan'])->first();
+        $permohonan = Permohonan::with('user')->where('nomor_permohonan', $targetItem['nomor_layanan'])->first();
         if ($permohonan) {
             $permohonan->update([
                 'status' => 'selesai',
                 'catatan_petugas' => 'Dokumen resmi telah disematkan Barcode verifikasi dan TTE Kepala BHP, kemudian diterbitkan kepada pemohon.',
             ]);
+
+            if ($permohonan->user) {
+                $permohonan->user->notify(PemohonInboxNotification::layananSelesai(
+                    permohonan: $permohonan,
+                    senderName: auth()->user()?->name ?? 'Petugas Gateway BHP',
+                ));
+            }
         }
 
         Log::info("Gateway e-TTD: Dokumen {$targetItem['nomor_layanan']} berhasil disematkan Barcode & e-TTD oleh ".auth()->user()?->name.' dan dikirimkan ke pemohon.');

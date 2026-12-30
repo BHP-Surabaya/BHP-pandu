@@ -5,7 +5,8 @@
 
     <div class="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6" x-data="{
         activeTab: @js($activeTab ?? 'jadwal'),
-        searchLayanan: @js($search ?? '')
+        searchLayanan: @js($search ?? ''),
+        filterWilayahVisit: 'all'
     }">
 
         <!-- Alert Notifikasi Flash -->
@@ -235,13 +236,36 @@
                     </p>
                 </div>
 
-                <div class="relative w-full sm:w-80">
-                    <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                    </svg>
-                    <input type="text" x-model="searchLayanan"
-                           placeholder="Cari nomor atau pemohon..."
-                           class="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1d68d8]/20 focus:border-[#1d68d8] transition" />
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:w-auto">
+                    <div class="inline-flex items-center rounded-xl border border-gray-200 bg-gray-50 p-1 text-xs font-semibold shrink-0">
+                        <button type="button"
+                                @click="filterWilayahVisit = 'all'"
+                                :class="filterWilayahVisit === 'all' ? 'bg-[#0c2a55] text-white shadow-2xs' : 'text-gray-600 hover:text-gray-900'"
+                                class="px-3 py-1.5 rounded-lg transition cursor-pointer">
+                            Semua Wilayah
+                        </button>
+                        <button type="button"
+                                @click="filterWilayahVisit = 'dalam_jawa'"
+                                :class="filterWilayahVisit === 'dalam_jawa' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-gray-600 hover:text-gray-900'"
+                                class="px-3 py-1.5 rounded-lg transition cursor-pointer">
+                            Dalam Pulau Jawa
+                        </button>
+                        <button type="button"
+                                @click="filterWilayahVisit = 'luar_jawa'"
+                                :class="filterWilayahVisit === 'luar_jawa' ? 'bg-amber-600 text-white shadow-2xs' : 'text-gray-600 hover:text-gray-900'"
+                                class="px-3 py-1.5 rounded-lg transition cursor-pointer">
+                            Luar Pulau Jawa
+                        </button>
+                    </div>
+
+                    <div class="relative w-full sm:w-64">
+                        <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <input type="text" x-model="searchLayanan"
+                               placeholder="Cari nomor atau pemohon..."
+                               class="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1d68d8]/20 focus:border-[#1d68d8] transition" />
+                    </div>
                 </div>
             </div>
 
@@ -251,7 +275,7 @@
                         <tr class="border-b border-gray-200 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                             <th scope="col" class="py-3 px-3 w-12 text-center">NO.</th>
                             <th scope="col" class="py-3 px-3.5">NOMOR LAYANAN</th>
-                            <th scope="col" class="py-3 px-3.5">NAMA PEMOHON</th>
+                            <th scope="col" class="py-3 px-3.5">NAMA PEMOHON &amp; WILAYAH VISIT</th>
                             <th scope="col" class="py-3 px-3.5">NAMA PEWASIAT</th>
                             <th scope="col" class="py-3 px-3.5">BATAS STANDAR WAKTU LAYANAN</th>
                             <th scope="col" class="py-3 px-3.5">JADWAL PEMOHON</th>
@@ -262,7 +286,7 @@
                     <tbody class="divide-y divide-gray-100 text-xs">
                         @forelse ($jadwalList as $item)
                             <tr class="hover:bg-gray-50/50 transition group"
-                                x-show="!searchLayanan || {{ Js::from(strtolower($item['nomor_layanan'].' '.$item['nomor_register_pembukaan'].' '.$item['nama_pemohon'].' '.($item['nama_pewasiat'] ?? '').' '.$item['jenis_layanan'])) }}.includes(searchLayanan.toLowerCase())">
+                                x-show="(filterWilayahVisit === 'all' || filterWilayahVisit === @js($item['wilayah_visit'] ?? 'dalam_jawa')) && (!searchLayanan || {{ Js::from(strtolower($item['nomor_layanan'].' '.$item['nomor_register_pembukaan'].' '.$item['nama_pemohon'].' '.($item['nama_pewasiat'] ?? '').' '.$item['jenis_layanan'].' '.($item['wilayah_ringkas'] ?? ''))) }}.includes(searchLayanan.toLowerCase()))">
 
                                 <td class="py-3.5 px-3 text-center font-mono text-gray-400">
                                     {{ sprintf('%02d', $loop->iteration) }}
@@ -278,8 +302,19 @@
                                     </span>
                                 </td>
 
-                                <td class="py-3.5 px-3.5 whitespace-nowrap font-bold text-gray-900 text-xs sm:text-sm">
-                                    {{ $item['nama_pemohon'] }}
+                                <td class="py-3.5 px-3.5">
+                                    <span class="font-bold text-gray-900 text-xs sm:text-sm block whitespace-nowrap">
+                                        {{ $item['nama_pemohon'] }}
+                                    </span>
+                                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border {{ ($item['wilayah_visit'] ?? '') === 'luar_jawa' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200' }}">
+                                            <span class="w-1.5 h-1.5 rounded-full {{ ($item['wilayah_visit'] ?? '') === 'luar_jawa' ? 'bg-amber-500' : 'bg-emerald-500' }}"></span>
+                                            <span>{{ $item['wilayah_visit_label'] ?? 'Dalam Pulau Jawa' }}</span>
+                                        </span>
+                                        @if (! empty($item['wilayah_ringkas']) && $item['wilayah_ringkas'] !== '-')
+                                            <span class="text-[11px] text-gray-500 truncate max-w-[200px]" title="{{ $item['wilayah_ringkas'] }}">{{ $item['wilayah_ringkas'] }}</span>
+                                        @endif
+                                    </div>
                                 </td>
 
                                 <td class="py-3.5 px-3.5 font-semibold text-[#1e1b4b] text-xs">

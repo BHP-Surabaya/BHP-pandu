@@ -16,6 +16,7 @@ class AhliWaris extends Model
     protected $fillable = [
         'pewasiat_id',
         'nama_lengkap',
+        'status_kehidupan',
         'nik',
         'jenis_kelamin',
         'tempat_lahir',
@@ -34,6 +35,14 @@ class AhliWaris extends Model
             'nik' => EncryptedNik::class,
             'tanggal_lahir' => 'date',
         ];
+    }
+
+    /**
+     * Determine whether this child is deceased.
+     */
+    public function isMeninggal(): bool
+    {
+        return $this->status_kehidupan === 'meninggal';
     }
 
     /**
