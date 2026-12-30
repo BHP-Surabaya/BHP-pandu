@@ -173,6 +173,75 @@ class Permohonan extends Model
     }
 
     /**
+     * Get only active (latest version) dokumens for the permohonan.
+     */
+    public function activeDokumens(): HasMany
+    {
+        return $this->hasMany(Dokumen::class)->where('is_active', true);
+    }
+
+    /**
+     * Get revision history records for the permohonan.
+     */
+    public function revisis(): HasMany
+    {
+        return $this->hasMany(PermohonanRevisi::class)->orderByDesc('revisi_ke');
+    }
+
+    /**
+     * Get required document keys for Tahap 2 based on pewasiat family conditions.
+     *
+     * @return list<string>
+     */
+    public function requiredDocumentKeys(): array
+    {
+        $keys = [
+            'surat_kuasa',
+            'akta_kematian',
+            'surat_keterangan_wasiat',
+            'akta_penyimpanan_wasiat',
+            'buku_nikah',
+            'akta_lahir_ktp_kk',
+        ];
+
+        $pewasiat = $this->pewasiat;
+        if ($pewasiat) {
+            if ($pewasiat->hasDeceasedPasangan()) {
+                $keys[] = 'akta_kematian_pasangan';
+            }
+
+            if ($pewasiat->hasDeceasedAnak()) {
+                $keys[] = 'akta_kematian_anak';
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Resolve the next step URL for a draft permohonan.
+     */
+    public function nextDraftRoute(): string
+    {
+        if (! $this->pewasiat) {
+            return route('permohonan.create');
+        }
+
+        $uploadedKeys = $this->activeDokumens()->pluck('jenis_dokumen')->all();
+        $missingRequiredDocs = array_diff($this->requiredDocumentKeys(), $uploadedKeys);
+
+        if ($missingRequiredDocs !== []) {
+            return route('permohonan.tahap2', $this->id);
+        }
+
+        if (empty($this->voucher?->file_voucher)) {
+            return route('permohonan.tahap3', $this->id);
+        }
+
+        return route('permohonan.tahap4', $this->id);
+    }
+
+    /**
      * Get the voucher for the permohonan.
      */
     public function voucher(): HasOne

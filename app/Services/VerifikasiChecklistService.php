@@ -347,15 +347,25 @@ class VerifikasiChecklistService
             'akta_penyimpanan_wasiat' => 'Akta Penyimpanan Wasiat Notaris.pdf',
             'buku_nikah' => 'Buku Nikah / Akta Perkawinan.pdf',
             'akta_lahir_ktp_kk' => 'Kartu Keluarga & KTP Ahli Waris.pdf',
+            'penetapan_ganti_beda_nama' => 'Penetapan Ganti Nama / Beda Nama.pdf',
+            'akta_kematian_pasangan' => 'Akta Kematian Pasangan Mendiang.pdf',
+            'akta_kematian_anak' => 'Akta Kematian Anak Pewasiat.pdf',
             'dokumen_lainnya' => 'Dokumen Tambahan.pdf',
+            'dokumen_final' => 'Dokumen Final Layanan.pdf',
         ], $extraLabels);
 
         $list = [];
 
-        foreach ($permohonan->dokumens as $dok) {
+        foreach ($permohonan->dokumens->sortByDesc('is_active')->sortByDesc('revisi_ke') as $dok) {
             $filePath = (string) ($dok->file_path ?? '');
             $ext = strtoupper(pathinfo($filePath, PATHINFO_EXTENSION) ?: 'PDF');
-            $namaFile = $docLabels[$dok->jenis_dokumen] ?? (basename($filePath) ?: 'Dokumen Persyaratan.pdf');
+            $namaFile = $docLabels[$dok->jenis_dokumen] ?? ($dok->original_name ?: (basename($filePath) ?: 'Dokumen Persyaratan.pdf'));
+
+            if ($dok->is_revisi && (int) $dok->revisi_ke > 0) {
+                $namaFile .= " [Revisi #{$dok->revisi_ke}]";
+            } elseif ($dok->is_active === false) {
+                $namaFile .= ' [Sebelum Revisi]';
+            }
 
             $disk = null;
             if ($filePath !== '' && Storage::disk('local')->exists($filePath)) {

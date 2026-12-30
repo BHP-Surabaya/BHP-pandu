@@ -757,7 +757,7 @@ class PermohonanWasiatTest extends TestCase
         $response->assertOk();
         $response->assertSee('Verifikasi PNBP');
         $response->assertSee('Verifikasi Berkas');
-        $response->assertSee('Upload Bukti Bayar');
+        $response->assertDontSee('Upload Bukti Bayar');
         $response->assertDontSee('Tahap 2');
         $response->assertDontSee('Tahap 3');
         $response->assertDontSee('Tahap 4');
@@ -819,8 +819,8 @@ class PermohonanWasiatTest extends TestCase
         $this->actingAs($user)
             ->get(route('permohonan.index'))
             ->assertOk()
-            ->assertSee('Lihat Bukti')
-            ->assertSee('Ganti Bukti');
+            ->assertSee('Lanjutkan Input')
+            ->assertSee('Pilih Jadwal');
     }
 
     public function test_other_user_cannot_upload_bukti_bayar_to_someone_elses_permohonan(): void

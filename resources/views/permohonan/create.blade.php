@@ -4,6 +4,11 @@
     </x-slot>
 
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8" x-data="{
+        gantiNama: @js(old('ganti_nama', '')),
+        bedaNama: @js(old('beda_nama', '')),
+        penetapanFile: null,
+        penetapanPreviewUrl: null,
+        penetapanError: '',
         statusKawin: '{{ old('status_kawin', 'tidak_kawin') }}',
         jenisDokumenPerkawinan: '{{ old('jenis_dokumen_perkawinan', '') }}',
         nomorDokumenPerkawinan: '{{ old('nomor_dokumen_perkawinan', '') }}',
@@ -11,10 +16,56 @@
         tempatPerkawinan: '{{ old('tempat_perkawinan', '') }}',
         instansiPenerbitPerkawinan: '{{ old('instansi_penerbit_perkawinan', '') }}',
         memilikiAnak: '{{ old('memiliki_anak', 'tidak_ada') }}',
-        pasangans: {{ json_encode(old('pasangans', [['nama_lengkap' => '', 'nik' => '', 'jenis_kelamin' => '']])) }},
-        anakList: {{ json_encode(old('anak', [['nama_lengkap' => '', 'nik' => '', 'jenis_kelamin' => '', 'tempat_tanggal_lahir' => '', 'alamat' => '']])) }},
+        pasangans: {{ json_encode(old('pasangans', [['nama_lengkap' => '', 'status_kehidupan' => 'hidup', 'nik' => '', 'jenis_kelamin' => '']])) }},
+        anakList: {{ json_encode(old('anak', [['nama_lengkap' => '', 'status_kehidupan' => 'hidup', 'nik' => '', 'jenis_kelamin' => '', 'tempat_tanggal_lahir' => '', 'alamat' => '']])) }},
+        get requiresPenetapanNama() {
+            return this.gantiNama.trim() !== '' || this.bedaNama.trim() !== '';
+        },
+        handlePenetapanFile(event) {
+            this.penetapanError = '';
+            if (this.penetapanPreviewUrl) {
+                URL.revokeObjectURL(this.penetapanPreviewUrl);
+                this.penetapanPreviewUrl = null;
+            }
+            const file = event.target.files[0];
+            if (!file) {
+                this.penetapanFile = null;
+                return;
+            }
+            const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+            if (!isPdf) {
+                this.penetapanError = 'Format dokumen penetapan wajib berupa PDF (.pdf).';
+                event.target.value = '';
+                this.penetapanFile = null;
+                return;
+            }
+            if (file.size > 10 * 1024 * 1024) {
+                this.penetapanError = 'Ukuran dokumen penetapan maksimal 10 MB.';
+                event.target.value = '';
+                this.penetapanFile = null;
+                return;
+            }
+            this.penetapanFile = {
+                name: file.name,
+                size: (file.size / 1024 / 1024).toFixed(2) + ' MB'
+            };
+            this.penetapanPreviewUrl = URL.createObjectURL(file);
+        },
+        openPenetapanPreview() {
+            if (!this.penetapanPreviewUrl) {
+                return;
+            }
+            window.dispatchEvent(new CustomEvent('open-document-preview', {
+                detail: {
+                    title: 'Dokumen Penetapan Ganti Nama / Beda Nama',
+                    subtitle: this.penetapanFile ? (this.penetapanFile.name + ' (' + this.penetapanFile.size + ')') : '',
+                    url: this.penetapanPreviewUrl,
+                    mime: 'application/pdf'
+                }
+            }));
+        },
         tambahPasangan() {
-            this.pasangans.push({ nama_lengkap: '', nik: '', jenis_kelamin: '' });
+            this.pasangans.push({ nama_lengkap: '', status_kehidupan: 'hidup', nik: '', jenis_kelamin: '' });
         },
         hapusPasangan(index) {
             if (this.pasangans.length > 1) {
@@ -22,7 +73,7 @@
             }
         },
         tambahAnak() {
-            this.anakList.push({ nama_lengkap: '', nik: '', jenis_kelamin: '', tempat_tanggal_lahir: '', alamat: '' });
+            this.anakList.push({ nama_lengkap: '', status_kehidupan: 'hidup', nik: '', jenis_kelamin: '', tempat_tanggal_lahir: '', alamat: '' });
         },
         hapusAnak(index) {
             if (this.anakList.length > 1) {
@@ -31,8 +82,8 @@
         },
         isiDataDummy() {
             document.getElementById('nama_lengkap').value = 'Prof. Dr. Ir. Raden Soeprapto Mangoenkoesoemo';
-            if (document.getElementById('dahulu_bernama')) document.getElementById('dahulu_bernama').value = 'Soeprapto';
-            if (document.getElementById('alias')) document.getElementById('alias').value = 'Opa Prapto';
+            this.gantiNama = '';
+            this.bedaNama = '';
             document.getElementById('nik').value = '3578011708520001';
             document.getElementById('jenis_kelamin').value = 'L';
             document.getElementById('tempat_lahir').value = 'Surabaya';
@@ -62,13 +113,13 @@
             this.instansiPenerbitPerkawinan = 'KUA Kecamatan Tegalsari, Kota Surabaya';
 
             this.pasangans = [
-                { nama_lengkap: 'Hj. Siti Aminah Soeprapto', nik: '3578015509550002', jenis_kelamin: 'P' }
+                { nama_lengkap: 'Hj. Siti Aminah Soeprapto', status_kehidupan: 'hidup', nik: '3578015509550002', jenis_kelamin: 'P' }
             ];
 
             this.memilikiAnak = 'ada';
             this.anakList = [
-                { nama_lengkap: 'dr. Dimas Arya Mangoenkoesoemo, Sp.PD', nik: '3578011203820003', jenis_kelamin: 'L', tempat_tanggal_lahir: 'Surabaya, 12 Maret 1982', alamat: 'Jl. Manyar Kertoarjo IV No. 18, Surabaya' },
-                { nama_lengkap: 'Dian Anggraini Mangoenkoesoemo, S.E., M.B.A.', nik: '3578015807860004', jenis_kelamin: 'P', tempat_tanggal_lahir: 'Surabaya, 18 Juli 1986', alamat: 'Jl. Kertajaya Indah Timur No. 22, Surabaya' }
+                { nama_lengkap: 'dr. Dimas Arya Mangoenkoesoemo, Sp.PD', status_kehidupan: 'hidup', nik: '3578011203820003', jenis_kelamin: 'L', tempat_tanggal_lahir: 'Surabaya, 12 Maret 1982', alamat: 'Jl. Manyar Kertoarjo IV No. 18, Surabaya' },
+                { nama_lengkap: 'Dian Anggraini Mangoenkoesoemo, S.E., M.B.A.', status_kehidupan: 'hidup', nik: '3578015807860004', jenis_kelamin: 'P', tempat_tanggal_lahir: 'Surabaya, 18 Juli 1986', alamat: 'Jl. Kertajaya Indah Timur No. 22, Surabaya' }
             ];
 
             this.$nextTick(() => {
@@ -185,7 +236,7 @@
             </div>
         @endif
 
-        <form method="POST" action="{{ route('permohonan.store') }}" class="space-y-6">
+        <form method="POST" action="{{ route('permohonan.store') }}" enctype="multipart/form-data" class="space-y-6">
             @csrf
 
             <!-- ================= SEKSI I: INFORMASI PEWASIAT ================= -->
@@ -217,32 +268,97 @@
                         @enderror
                     </div>
 
-                    <!-- Dahulu Bernama & Alias -->
+                    <!-- Ganti Nama & Beda Nama -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                         <div>
-                            <label for="dahulu_bernama" class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                Dahulu Bernama
+                            <label for="ganti_nama" class="block text-xs font-semibold text-gray-700 mb-1.5">
+                                Ganti Nama
                             </label>
-                            <input id="dahulu_bernama" 
-                                   name="dahulu_bernama" 
+                            <input id="ganti_nama" 
+                                   name="ganti_nama" 
                                    type="text" 
-                                   value="{{ old('dahulu_bernama') }}" 
-                                   placeholder="Nama terdahulu (opsional)" 
-                                   class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition" />
-                            <p class="mt-1.5 text-[11px] text-gray-400 leading-relaxed italic">
-                                Apabila terdapat perbedaan nama, wajib disertai Penetapan Akta Ganti Nama atau penetapan Beda Nama.
-                            </p>
+                                   x-model="gantiNama"
+                                   value="{{ old('ganti_nama') }}" 
+                                   placeholder="Nama sebelum ganti nama (opsional)" 
+                                   class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition @error('ganti_nama') border-red-500 @enderror" />
+                            @error('ganti_nama')
+                                <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
+                            @enderror
                         </div>
                         <div>
-                            <label for="alias" class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                Alias
+                            <label for="beda_nama" class="block text-xs font-semibold text-gray-700 mb-1.5">
+                                Beda Nama
                             </label>
-                            <input id="alias" 
-                                   name="alias" 
+                            <input id="beda_nama" 
+                                   name="beda_nama" 
                                    type="text" 
-                                   value="{{ old('alias') }}" 
-                                   placeholder="Nama alias (opsional)" 
-                                   class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition" />
+                                   x-model="bedaNama"
+                                   value="{{ old('beda_nama') }}" 
+                                   placeholder="Perbedaan nama pada dokumen identitas (opsional)" 
+                                   class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition @error('beda_nama') border-red-500 @enderror" />
+                            @error('beda_nama')
+                                <p class="mt-1 text-xs text-red-600 font-medium">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+
+                    <!-- Upload Dokumen Penetapan Ganti Nama atau Beda Nama -->
+                    <div class="p-4 rounded-xl border transition"
+                         :class="requiresPenetapanNama ? 'bg-purple-50/60 border-purple-300' : 'bg-gray-50/70 border-gray-200'">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <label for="dokumen_penetapan_nama" class="text-xs font-bold text-[#2e1065]">
+                                        Dokumen Penetapan Beda Nama atau Ganti Nama (PDF)
+                                    </label>
+                                    <span x-show="requiresPenetapanNama" x-cloak class="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                                        Wajib
+                                    </span>
+                                    <span x-show="!requiresPenetapanNama" class="text-[10px] font-medium text-gray-500 bg-white px-1.5 py-0.5 rounded border border-gray-200">
+                                        Opsional (Wajib jika Ganti Nama / Beda Nama diisi)
+                                    </span>
+                                </div>
+                                <p class="text-[11px] text-gray-500 leading-relaxed">
+                                    Apabila pewasiat memiliki ganti nama atau perbedaan nama pada dokumen, wajib melampirkan Penetapan Pengadilan / Akta Ganti Nama atau Penetapan Beda Nama berformat PDF (Maks. 10 MB).
+                                </p>
+                                <template x-if="penetapanFile">
+                                    <div class="flex flex-wrap items-center gap-2 text-xs text-[#4a1d84] font-semibold pt-1">
+                                        <span>File dipilih: <strong x-text="penetapanFile.name"></strong> (<span x-text="penetapanFile.size"></span>)</span>
+                                        <button type="button"
+                                                @click="openPenetapanPreview()"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-purple-200 hover:bg-purple-100 text-[#4a1d84] text-[11px] font-bold transition cursor-pointer">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            </svg>
+                                            <span>Preview</span>
+                                        </button>
+                                    </div>
+                                </template>
+                                <p x-show="penetapanError" x-text="penetapanError" x-cloak class="text-xs text-red-600 font-medium pt-1"></p>
+                                @error('dokumen_penetapan_nama')
+                                    <p class="text-xs text-red-600 font-medium pt-1">{{ $message }}</p>
+                                @enderror
+                            </div>
+
+                            <div class="shrink-0">
+                                <input id="dokumen_penetapan_nama"
+                                       x-ref="inputPenetapanNama"
+                                       name="dokumen_penetapan_nama"
+                                       type="file"
+                                       accept=".pdf,application/pdf"
+                                       :required="requiresPenetapanNama"
+                                       @change="handlePenetapanFile($event)"
+                                       class="hidden" />
+                                <button type="button"
+                                        @click="$refs.inputPenetapanNama.click()"
+                                        class="px-4 py-2 bg-[#4a1d84] hover:bg-[#3b156b] text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                                    </svg>
+                                    <span x-text="penetapanFile ? 'Ganti PDF' : 'Unggah PDF'"></span>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -755,6 +871,32 @@
                                     </button>
                                 </div>
 
+                                <!-- Status Kehidupan Pasangan -->
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-700 mb-2">
+                                        Status Pasangan Mendiang <span class="text-red-500">*</span>
+                                    </label>
+                                    <div class="flex flex-wrap items-center gap-5">
+                                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                            <input type="radio"
+                                                   :name="'pasangans[' + index + '][status_kehidupan]'"
+                                                   value="hidup"
+                                                   x-model="pasangan.status_kehidupan"
+                                                   class="w-4 h-4 text-[#4a1d84] border-gray-300 focus:ring-[#4a1d84]/20 cursor-pointer" />
+                                            <span class="text-xs sm:text-sm font-medium text-gray-700">Masih Hidup</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                            <input type="radio"
+                                                   :name="'pasangans[' + index + '][status_kehidupan]'"
+                                                   value="meninggal"
+                                                   x-model="pasangan.status_kehidupan"
+                                                   @change="pasangan.nik = ''; pasangan.jenis_kelamin = '';"
+                                                   class="w-4 h-4 text-[#4a1d84] border-gray-300 focus:ring-[#4a1d84]/20 cursor-pointer" />
+                                            <span class="text-xs sm:text-sm font-medium text-gray-700">Sudah Meninggal</span>
+                                        </label>
+                                    </div>
+                                </div>
+
                                 <!-- Nama Lengkap Pasangan -->
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-700 mb-1.5">
@@ -766,13 +908,16 @@
                                            :required="statusKawin === 'kawin'"
                                            placeholder="Masukkan nama lengkap" 
                                            class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition" />
-                                    <p class="mt-1 text-[11px] text-gray-400 italic">
+                                    <p x-show="pasangan.status_kehidupan === 'meninggal'" x-cloak class="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 font-medium">
+                                        Karena pasangan sudah meninggal dunia, cukup mengisi nama lengkap saja. Pada Tahap 2 wajib mengunggah Akta Kematian Pasangan Mendiang.
+                                    </p>
+                                    <p x-show="pasangan.status_kehidupan !== 'meninggal'" class="mt-1 text-[11px] text-gray-400 italic">
                                         Isi jika terdapat perbedaan nama dengan dokumen identitas
                                     </p>
                                 </div>
 
-                                <!-- NIK & Jenis Kelamin Pasangan -->
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <!-- NIK & Jenis Kelamin Pasangan (Hanya jika Masih Hidup) -->
+                                <div x-show="pasangan.status_kehidupan !== 'meninggal'" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label class="block text-xs font-semibold text-gray-700 mb-1.5">
                                             NIK Pasangan Pewasiat <span class="text-red-500">*</span>
@@ -781,6 +926,7 @@
                                                maxlength="16" 
                                                :name="'pasangans[' + index + '][nik]'" 
                                                x-model="pasangan.nik" 
+                                               :disabled="pasangan.status_kehidupan === 'meninggal'"
                                                placeholder="16 digit NIK" 
                                                class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition" />
                                     </div>
@@ -792,6 +938,7 @@
                                         <div class="relative">
                                             <select :name="'pasangans[' + index + '][jenis_kelamin]'" 
                                                     x-model="pasangan.jenis_kelamin" 
+                                                    :disabled="pasangan.status_kehidupan === 'meninggal'"
                                                     class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition appearance-none cursor-pointer">
                                                 <option value="" disabled>Pilih Jenis Kelamin</option>
                                                 <option value="L">Laki-laki</option>
@@ -875,6 +1022,32 @@
                                     </button>
                                 </div>
 
+                                <!-- Status Kehidupan Anak -->
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-700 mb-2">
+                                        Status Anak Pewasiat <span class="text-red-500">*</span>
+                                    </label>
+                                    <div class="flex flex-wrap items-center gap-5">
+                                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                            <input type="radio"
+                                                   :name="'anak[' + index + '][status_kehidupan]'"
+                                                   value="hidup"
+                                                   x-model="anak.status_kehidupan"
+                                                   class="w-4 h-4 text-[#4a1d84] border-gray-300 focus:ring-[#4a1d84]/20 cursor-pointer" />
+                                            <span class="text-xs sm:text-sm font-medium text-gray-700">Masih Hidup</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                            <input type="radio"
+                                                   :name="'anak[' + index + '][status_kehidupan]'"
+                                                   value="meninggal"
+                                                   x-model="anak.status_kehidupan"
+                                                   @change="anak.nik = ''; anak.jenis_kelamin = ''; anak.tempat_tanggal_lahir = ''; anak.alamat = '';"
+                                                   class="w-4 h-4 text-[#4a1d84] border-gray-300 focus:ring-[#4a1d84]/20 cursor-pointer" />
+                                            <span class="text-xs sm:text-sm font-medium text-gray-700">Sudah Meninggal</span>
+                                        </label>
+                                    </div>
+                                </div>
+
                                 <!-- Nama Lengkap Anak Pewasiat -->
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-700 mb-1.5">
@@ -886,68 +1059,78 @@
                                            :required="memilikiAnak === 'ada'"
                                            placeholder="Masukkan nama lengkap" 
                                            class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition" />
-                                    <p class="mt-1 text-[11px] text-gray-400 italic">
+                                    <p x-show="anak.status_kehidupan === 'meninggal'" x-cloak class="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 font-medium">
+                                        Karena anak pewasiat sudah meninggal dunia, cukup mengisi nama lengkap saja. Pada Tahap 2 wajib mengunggah Akta Kematian Anak.
+                                    </p>
+                                    <p x-show="anak.status_kehidupan !== 'meninggal'" class="mt-1 text-[11px] text-gray-400 italic">
                                         Apabila terdapat perbedaan nama, wajib disertai Penetapan Akta Ganti Nama atau penetapan Beda Nama.
                                     </p>
                                 </div>
 
-                                <!-- NIK & Jenis Kelamin Anak -->
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                            NIK Anak Waris Pewasiat <span class="text-red-500">*</span>
-                                        </label>
-                                        <input type="text" 
-                                               maxlength="16" 
-                                               :name="'anak[' + index + '][nik]'" 
-                                               x-model="anak.nik" 
-                                               placeholder="16 digit NIK" 
-                                               class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition" />
-                                    </div>
+                                <!-- Detail Identitas Anak (Hanya jika Masih Hidup) -->
+                                <div x-show="anak.status_kehidupan !== 'meninggal'" class="space-y-4">
+                                    <!-- NIK & Jenis Kelamin Anak -->
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-semibold text-gray-700 mb-1.5">
+                                                NIK Anak Waris Pewasiat <span class="text-red-500">*</span>
+                                            </label>
+                                            <input type="text" 
+                                                   maxlength="16" 
+                                                   :name="'anak[' + index + '][nik]'" 
+                                                   x-model="anak.nik" 
+                                                   :disabled="anak.status_kehidupan === 'meninggal'"
+                                                   placeholder="16 digit NIK" 
+                                                   class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition" />
+                                        </div>
 
-                                    <div>
-                                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                            Jenis Kelamin Anak Waris Pewasiat <span class="text-red-500">*</span>
-                                        </label>
-                                        <div class="relative">
-                                            <select :name="'anak[' + index + '][jenis_kelamin]'" 
-                                                    x-model="anak.jenis_kelamin" 
-                                                    class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition appearance-none cursor-pointer">
-                                                <option value="" disabled>Pilih Jenis Kelamin</option>
-                                                <option value="L">Laki-laki</option>
-                                                <option value="P">Perempuan</option>
-                                            </select>
-                                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-500">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                                </svg>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-gray-700 mb-1.5">
+                                                Jenis Kelamin Anak Waris Pewasiat <span class="text-red-500">*</span>
+                                            </label>
+                                            <div class="relative">
+                                                <select :name="'anak[' + index + '][jenis_kelamin]'" 
+                                                        x-model="anak.jenis_kelamin" 
+                                                        :disabled="anak.status_kehidupan === 'meninggal'"
+                                                        class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition appearance-none cursor-pointer">
+                                                    <option value="" disabled>Pilih Jenis Kelamin</option>
+                                                    <option value="L">Laki-laki</option>
+                                                    <option value="P">Perempuan</option>
+                                                </select>
+                                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-500">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                                    </svg>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
 
-                                <!-- Tempat/Tanggal Lahir Anak -->
-                                <div>
-                                    <label class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                        Tempat/Tanggal Lahir Anak Waris Pewasiat <span class="text-red-500">*</span>
-                                    </label>
-                                    <input type="text" 
-                                           :name="'anak[' + index + '][tempat_tanggal_lahir]'" 
-                                           x-model="anak.tempat_tanggal_lahir" 
-                                           placeholder="Contoh: Surabaya, 12-05-1995" 
-                                           class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition" />
-                                </div>
+                                    <!-- Tempat/Tanggal Lahir Anak -->
+                                    <div>
+                                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">
+                                            Tempat/Tanggal Lahir Anak Waris Pewasiat <span class="text-red-500">*</span>
+                                        </label>
+                                        <input type="text" 
+                                               :name="'anak[' + index + '][tempat_tanggal_lahir]'" 
+                                               x-model="anak.tempat_tanggal_lahir" 
+                                               :disabled="anak.status_kehidupan === 'meninggal'"
+                                               placeholder="Contoh: Surabaya, 12-05-1995" 
+                                               class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition" />
+                                    </div>
 
-                                <!-- Alamat Anak -->
-                                <div>
-                                    <label class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                        Alamat Anak Waris Pewasiat <span class="text-red-500">*</span>
-                                    </label>
-                                    <textarea :name="'anak[' + index + '][alamat]'" 
-                                              x-model="anak.alamat" 
-                                              rows="3" 
-                                              placeholder="Masukkan alamat lengkap" 
-                                              class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition resize-y"></textarea>
+                                    <!-- Alamat Anak -->
+                                    <div>
+                                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">
+                                            Alamat Anak Waris Pewasiat <span class="text-red-500">*</span>
+                                        </label>
+                                        <textarea :name="'anak[' + index + '][alamat]'" 
+                                                  x-model="anak.alamat" 
+                                                  :disabled="anak.status_kehidupan === 'meninggal'"
+                                                  rows="3" 
+                                                  placeholder="Masukkan alamat lengkap" 
+                                                  class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a1d84]/20 focus:border-[#4a1d84] transition resize-y"></textarea>
+                                    </div>
                                 </div>
                             </div>
                         </template>
@@ -987,4 +1170,6 @@
             </div>
         </form>
     </div>
+
+    <x-document-preview-modal />
 </x-portal-layout>

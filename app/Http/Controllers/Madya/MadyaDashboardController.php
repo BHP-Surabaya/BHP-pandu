@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\MadyaApprovalOtpMail;
 use App\Models\Dokumen;
 use App\Models\Permohonan;
+use App\Notifications\PemohonInboxNotification;
 use App\Services\AuditLogger;
 use App\Services\BhpSurabayaReferenceService;
 use App\Services\VerifikasiChecklistService;
@@ -670,6 +671,13 @@ class MadyaDashboardController extends Controller
         ]);
 
         $user = auth()->user();
+        if ($permohonan->user) {
+            $permohonan->user->notify(PemohonInboxNotification::layananSelesai(
+                permohonan: $permohonan,
+                senderName: $user?->name ?? 'Kurator Keperdataan Madya',
+            ));
+        }
+
         AuditLogger::log(
             action: 'arsipkan_madya',
             permohonan: $permohonan,
@@ -752,13 +760,31 @@ class MadyaDashboardController extends Controller
                 'catatan_revisi' => null,
             ]);
 
+            if ($permohonan->user) {
+                $permohonan->user->notify(PemohonInboxNotification::layananSelesai(
+                    permohonan: $permohonan,
+                    senderName: auth()->user()?->name ?? 'Kurator Keperdataan Madya',
+                ));
+            }
+
             $pesan = "Permohonan {$permohonan->nomor_permohonan} berhasil diselesaikan.";
         } elseif ($result['status'] === 'revisi') {
+            $catatanRevisi = $result['catatan_revisi'] ?? 'Perlu perbaikan berkas.';
             $permohonan->update([
                 'status' => 'revisi',
+                'diverifikasi_oleh' => auth()->user()?->name ?? 'Kurator Madya',
+                'tanggal_diverifikasi' => now(),
                 'catatan_petugas' => null,
-                'catatan_revisi' => $result['catatan_revisi'] ?? 'Perlu perbaikan berkas.',
+                'catatan_revisi' => $catatanRevisi,
             ]);
+
+            if ($permohonan->user) {
+                $permohonan->user->notify(PemohonInboxNotification::revisiBerkas(
+                    permohonan: $permohonan,
+                    catatanRevisi: $catatanRevisi,
+                    senderName: auth()->user()?->name ?? 'Kurator Keperdataan Madya',
+                ));
+            }
 
             $pesan = "Permohonan {$permohonan->nomor_permohonan} dikembalikan kepada pemohon beserta keterangan perbaikan.";
         } else {

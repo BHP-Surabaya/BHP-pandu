@@ -184,6 +184,19 @@
                         <span class="font-bold text-gray-900 mt-1 block">{{ $jadwalData['batas_sla'] }}</span>
                     </div>
 
+                    <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">WILAYAH VISIT KANTOR NOTARIS</span>
+                        <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border {{ ($jadwalData['wilayah_visit'] ?? '') === 'luar_jawa' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ ($jadwalData['wilayah_visit'] ?? '') === 'luar_jawa' ? 'bg-amber-500' : 'bg-emerald-500' }}"></span>
+                                <span>{{ $jadwalData['wilayah_visit_label'] ?? 'Belum Ditentukan' }}</span>
+                            </span>
+                        </div>
+                        @if (! empty($jadwalData['kantor_wilayah_ringkas']))
+                            <span class="text-[11px] text-gray-600 font-medium block mt-1">{{ $jadwalData['kantor_wilayah_ringkas'] }}</span>
+                        @endif
+                    </div>
+
                     @if (!empty($jadwalData['jadwal_baru_full']))
                         <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 sm:col-span-2 lg:col-span-3">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">JADWAL BARU (KESEPAKATAN)</span>

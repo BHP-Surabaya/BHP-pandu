@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Muda;
 use App\Http\Controllers\Controller;
 use App\Models\Dokumen;
 use App\Models\Permohonan;
+use App\Notifications\PemohonInboxNotification;
 use App\Services\AuditLogger;
 use App\Services\BhpSurabayaReferenceService;
 use App\Services\JadwalPembukaanService;
 use App\Services\VerifikasiChecklistService;
+use App\Services\WilayahIndonesiaService;
 use App\Services\WorkingDaySlaService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -234,11 +236,22 @@ class MudaDashboardController extends Controller
 
             $pesan = "Permohonan {$permohonan->nomor_permohonan} berhasil diverifikasi lanjutan oleh Kurator Muda. Pemohon kini dapat memilih jadwal pembukaan di kalender (mulai besok / H+1).";
         } elseif ($result['status'] === 'revisi') {
+            $catatanRevisi = $result['catatan_revisi'] ?? 'Diperlukan perbaikan berkas untuk telaah substantif.';
             $permohonan->update([
                 'status' => 'revisi',
+                'diverifikasi_oleh' => auth()->user()?->name ?? 'Kurator Muda',
+                'tanggal_diverifikasi' => now(),
                 'catatan_petugas' => null,
-                'catatan_revisi' => $result['catatan_revisi'] ?? 'Diperlukan perbaikan berkas untuk telaah substantif.',
+                'catatan_revisi' => $catatanRevisi,
             ]);
+
+            if ($permohonan->user) {
+                $permohonan->user->notify(PemohonInboxNotification::revisiBerkas(
+                    permohonan: $permohonan,
+                    catatanRevisi: $catatanRevisi,
+                    senderName: auth()->user()?->name ?? 'Kurator Keperdataan Muda',
+                ));
+            }
 
             $pesan = "Permohonan {$permohonan->nomor_permohonan} dikembalikan kepada pemohon beserta keterangan perbaikan.";
         } else {
@@ -898,6 +911,13 @@ class MudaDashboardController extends Controller
             $statusLevel = 'warning';
         }
 
+        $wilayahVisit = $item->user?->kantor_wilayah_visit
+            ?: WilayahIndonesiaService::inferWilayahVisitFromAddress($item->user?->alamat_kantor);
+        $wilayahVisitLabel = WilayahIndonesiaService::wilayahVisitLabel($wilayahVisit);
+        $wilayahRingkas = collect([$item->user?->kantor_kabupaten_nama, $item->user?->kantor_provinsi_nama])
+            ->filter()
+            ->implode(', ');
+
         return [
             'id' => $item->id,
             'nomor_layanan' => $item->nomor_permohonan ?: ('WST-'.str_pad((string) $item->id, 5, '0', STR_PAD_LEFT)),
@@ -915,7 +935,10 @@ class MudaDashboardController extends Controller
             'sla_hari_ke' => $sla['sla_hari_ke'],
             'sla_hari_tersisa' => $sla['sla_hari_tersisa'],
             'sla_level' => $sla['sla_level'],
-            'lokasi' => $item->tempat_pembukaan ?: 'Ruang Sidang Balai Harta Peninggalan Surabaya',
+            'lokasi' => $item->tempat_pembukaan ?: ($item->user?->alamat_kantor ?: 'Ruang Sidang Balai Harta Peninggalan Surabaya'),
+            'wilayah_visit' => $wilayahVisit ?? 'dalam_jawa',
+            'wilayah_visit_label' => $wilayahVisitLabel,
+            'wilayah_ringkas' => $wilayahRingkas ?: ($item->user?->alamat_kantor ?: '-'),
             'status' => $status,
             'status_label' => $statusLabel,
             'status_level' => $statusLevel,
@@ -995,6 +1018,9 @@ class MudaDashboardController extends Controller
             ? number_format(((float) $penjadwalan['surat_kuasa_size_bytes']) / 1048576, 2)
             : '1.20';
 
+        $wilayahVisit = $permohonan->user?->kantor_wilayah_visit
+            ?: WilayahIndonesiaService::inferWilayahVisitFromAddress($permohonan->user?->alamat_kantor);
+
         return [
             'id' => $permohonan->id,
             'nomor_layanan' => $permohonan->nomor_permohonan ?: ('WST-'.str_pad((string) $permohonan->id, 5, '0', STR_PAD_LEFT)),
@@ -1003,6 +1029,9 @@ class MudaDashboardController extends Controller
             'nama_pewasiat' => $permohonan->pewasiat?->nama_lengkap ?? '-',
             'nomor_telepon' => $permohonan->user?->phone ?: '-',
             'nomor_telepon_masked' => BhpSurabayaReferenceService::maskPhone($permohonan->user?->phone),
+            'wilayah_visit' => $wilayahVisit,
+            'wilayah_visit_label' => WilayahIndonesiaService::wilayahVisitLabel($wilayahVisit),
+            'kantor_wilayah_ringkas' => collect([$permohonan->user?->kantor_kabupaten_nama, $permohonan->user?->kantor_provinsi_nama])->filter()->implode(', '),
             'batas_sla' => $sla['batas_sla'],
             'sla_hari_ke' => $sla['sla_hari_ke'],
             'sla_hari_tersisa' => $sla['sla_hari_tersisa'],
