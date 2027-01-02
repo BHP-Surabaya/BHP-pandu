@@ -38,5 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->routeIs('verification.verify')) {
                 return redirect()->route('login')->with('error', 'Tautan aktivasi email tidak valid atau sudah kedaluwarsa. Silakan masuk untuk meminta tautan aktivasi baru.');
             }
+
+            if ($request->routeIs('two-factor.recovery.*')) {
+                return redirect()->route('login')->with('error', 'Tautan reset Google Authenticator tidak valid atau sudah kedaluwarsa. Silakan masuk kembali untuk meminta tautan baru.');
+            }
         });
     })->create();

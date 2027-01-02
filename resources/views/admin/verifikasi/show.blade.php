@@ -7,6 +7,7 @@
         approveModalOpen: false, 
         rejectModalOpen: false,
         switchModalOpen: false,
+        resetMfaModalOpen: false,
         deleteModalOpen: false,
         targetStatus: '{{ $user->status_akun ?: 'perorangan' }}',
         catatanTolak: '',
@@ -116,6 +117,17 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
                     <span>Setujui Profesi</span>
                 </button>
+
+                <!-- Tombol Reset MFA (khusus akun pemohon dengan MFA aktif) -->
+                @if ($user->requiresGoogle2fa() && $user->hasGoogle2faEnabled())
+                    <button type="button"
+                            @click="resetMfaModalOpen = true"
+                            class="px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                            title="Reset Google Authenticator MFA Pengguna">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
+                        <span>Reset MFA</span>
+                    </button>
+                @endif
 
                 <!-- Tombol Hapus Akun -->
                 <button type="button" 
@@ -657,6 +669,52 @@
                 </form>
             </div>
         </div>
+
+        <!-- ================= MODAL RESET MFA ================= -->
+        @if ($user->requiresGoogle2fa() && $user->hasGoogle2faEnabled())
+            <div x-show="resetMfaModalOpen"
+                 x-cloak
+                 class="fixed inset-0 z-50 overflow-y-auto bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+                <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4" @click.outside="resetMfaModalOpen = false">
+                    <div class="flex items-center gap-3 pb-3 border-b border-gray-100">
+                        <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="text-base font-bold text-gray-900">Reset Google Authenticator (MFA)</h3>
+                            <p class="text-xs text-sky-700 font-medium">Pemohon wajib memindai QR Code baru</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-sky-50/70 border border-sky-200/80 rounded-xl p-3.5 space-y-1.5">
+                        <p class="text-xs text-gray-700">
+                            Reset MFA Google Authenticator untuk akun <strong>{{ $user->name }}</strong> ({{ $user->email }})?
+                        </p>
+                        <p class="text-[11px] text-gray-500 mt-2 pt-2 border-t border-sky-100">
+                            Kunci Google Authenticator lama akan dihapus. Saat login berikutnya, pemohon akan diarahkan ke halaman setup untuk memindai QR Code baru.
+                        </p>
+                    </div>
+
+                    <form method="POST" action="{{ route('admin.verifikasi.reset-mfa', $user) }}" class="space-y-4">
+                        @csrf
+
+                        <div class="flex items-center gap-3 pt-2">
+                            <button type="button"
+                                    @click="resetMfaModalOpen = false"
+                                    class="flex-1 py-2.5 px-4 rounded-xl border border-gray-200 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition cursor-pointer">
+                                Batal
+                            </button>
+                            <button type="submit"
+                                    class="flex-1 py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-md shadow-sky-500/20 transition cursor-pointer">
+                                Ya, Reset MFA
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
 
         <!-- ================= MODAL HAPUS AKUN ================= -->
         <div x-show="deleteModalOpen" 

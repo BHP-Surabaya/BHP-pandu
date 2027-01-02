@@ -111,6 +111,7 @@ class CrossRoleSecurityTest extends TestCase
                     ['POST', route('admin.verifikasi.approve', $targetPemohon)],
                     ['POST', route('admin.verifikasi.reject', $targetPemohon)],
                     ['POST', route('admin.verifikasi.update-status', $targetPemohon)],
+                    ['POST', route('admin.verifikasi.reset-mfa', $targetPemohon)],
                     ['DELETE', route('admin.verifikasi.destroy', $targetPemohon)],
                 ],
             ],

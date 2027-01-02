@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Auth\TwoFactorRecoveryController;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -221,6 +224,37 @@ class UserVerificationController extends Controller
         $user->update($updatePayload);
 
         return back()->with('status', "Status akun {$user->name} berhasil dipindahkan dari {$oldStatusLabel} menjadi {$user->status_akun_label}.");
+    }
+
+    /**
+     * Reset a pemohon user's Google Authenticator MFA so they can re-enroll on next login.
+     */
+    public function resetMfa(Request $request, User $user): RedirectResponse
+    {
+        if ($user->isBhpStaff() || $user->isKasubbag()) {
+            return back()->with('error', 'Akun pegawai internal BHP tidak menggunakan Google Authenticator MFA.');
+        }
+
+        if (! $user->hasGoogle2faEnabled()) {
+            return back()->with('error', "Akun {$user->name} belum mengaktifkan Google Authenticator MFA.");
+        }
+
+        $user->forceFill([
+            'google2fa_secret' => null,
+            'google2fa_enabled_at' => null,
+        ])->save();
+
+        Cache::forget(TwoFactorRecoveryController::cacheKey($user->id));
+
+        $admin = $request->user();
+        AuditLogger::log(
+            action: 'admin_reset_mfa',
+            description: "Master Admin {$admin?->name} mereset Google Authenticator (MFA) untuk akun {$user->name}.",
+            resource: $user,
+            details: ['target_user_id' => $user->id],
+        );
+
+        return back()->with('status', "Google Authenticator (MFA) akun {$user->name} berhasil direset. Pemohon akan diminta memindai QR Code baru saat login berikutnya.");
     }
 
     /**

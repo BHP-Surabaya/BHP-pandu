@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\TwoFactorProfileController;
+use App\Http\Controllers\Auth\TwoFactorRecoveryController;
 use App\Http\Controllers\Auth\TwoFactorSetupController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +41,10 @@ Route::middleware('guest')->group(function () {
     Route::post('two-factor/cancel', [TwoFactorChallengeController::class, 'cancel'])
         ->name('two-factor.cancel');
 
+    Route::post('two-factor/recovery/send', [TwoFactorRecoveryController::class, 'send'])
+        ->middleware('throttle:6,1')
+        ->name('two-factor.recovery.send');
+
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');
 
@@ -56,6 +61,14 @@ Route::middleware('guest')->group(function () {
 Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
     ->middleware(['signed', 'throttle:6,1'])
     ->name('verification.verify');
+
+Route::get('two-factor/recovery/{user}/{token}', [TwoFactorRecoveryController::class, 'show'])
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('two-factor.recovery.show');
+
+Route::post('two-factor/recovery/{user}/{token}', [TwoFactorRecoveryController::class, 'confirm'])
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('two-factor.recovery.confirm');
 
 Route::middleware('auth')->group(function () {
     Route::get('verify-email', EmailVerificationPromptController::class)

@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Mail\TwoFactorResetMail;
 use App\Models\User;
 use App\Services\GoogleAuthenticatorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class TwoFactorAuthenticationTest extends TestCase
@@ -230,6 +233,200 @@ class TwoFactorAuthenticationTest extends TestCase
 
         $this->post('/login', [
             'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect(route('two-factor.setup', absolute: false));
+    }
+
+    public function test_configured_user_can_request_and_complete_mfa_reset_from_challenge_via_signed_email_link(): void
+    {
+        Mail::fake();
+
+        $service = app(GoogleAuthenticatorService::class);
+        $oldSecret = $service->generateSecret();
+
+        $user = User::factory()->create([
+            'google2fa_secret' => $oldSecret,
+            'google2fa_enabled_at' => now(),
+        ]);
+
+        // 1. Login enters 2FA challenge screen with Reset MFA option
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect(route('two-factor.challenge', absolute: false));
+
+        $this->get(route('two-factor.challenge'))
+            ->assertOk()
+            ->assertSee('Kehilangan akses Google Authenticator? Reset MFA');
+
+        // 2. Request signed reset link via email
+        $this->post(route('two-factor.recovery.send'))
+            ->assertRedirect(route('two-factor.challenge'))
+            ->assertSessionHas('status');
+
+        $capturedResetUrl = null;
+        Mail::assertSent(TwoFactorResetMail::class, function (TwoFactorResetMail $mail) use ($user, &$capturedResetUrl): bool {
+            $capturedResetUrl = $mail->resetUrl;
+
+            return $mail->hasTo($user->email) && $mail->userName === $user->name;
+        });
+        $this->assertNotNull($capturedResetUrl);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'two_factor_reset_requested',
+            'resource_id' => $user->id,
+        ]);
+
+        // 3. Opening GET link shows confirmation page WITHOUT mutating MFA state yet
+        $this->get($capturedResetUrl)
+            ->assertOk()
+            ->assertSee('Konfirmasi Reset MFA');
+        $this->assertTrue($user->fresh()->hasGoogle2faEnabled());
+
+        // 4. Wrong password is rejected and MFA remains active
+        $this->from($capturedResetUrl)
+            ->post($capturedResetUrl, ['password' => 'wrong-password'])
+            ->assertRedirect($capturedResetUrl)
+            ->assertSessionHasErrors('password');
+        $this->assertTrue($user->fresh()->hasGoogle2faEnabled());
+
+        // 5. Correct password clears old MFA and redirects to fresh setup
+        $this->post($capturedResetUrl, ['password' => 'password'])
+            ->assertRedirect(route('two-factor.setup'))
+            ->assertSessionHas('status');
+
+        $user->refresh();
+        $this->assertFalse($user->hasGoogle2faEnabled());
+        $this->assertNull($user->google2fa_secret);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'two_factor_reset_completed',
+            'resource_id' => $user->id,
+        ]);
+
+        // 6. User can immediately scan and activate a new Google Authenticator secret
+        $this->get(route('two-factor.setup'))->assertOk();
+        $newSecret = session('2fa:setup_secret');
+        $this->assertNotEmpty($newSecret);
+        $this->assertNotSame($oldSecret, $newSecret);
+
+        $this->post(route('two-factor.setup.store'), [
+            'code' => $service->getCurrentCode($newSecret),
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame($newSecret, $user->fresh()->google2fa_secret);
+
+        // 7. Replaying the single-use reset link is rejected
+        $this->post('/logout');
+        $this->get($capturedResetUrl)
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error');
+    }
+
+    public function test_invalid_or_tampered_mfa_reset_link_redirects_to_login_with_error(): void
+    {
+        $service = app(GoogleAuthenticatorService::class);
+        $user = User::factory()->create([
+            'google2fa_secret' => $service->generateSecret(),
+            'google2fa_enabled_at' => now(),
+        ]);
+
+        // Tampered / unsigned URL
+        $this->get(route('two-factor.recovery.show', ['user' => $user->id, 'token' => 'invalid-token']))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error');
+
+        // Signed URL with mismatched token (not in cache)
+        $signedInvalid = URL::temporarySignedRoute('two-factor.recovery.show', now()->addMinutes(10), [
+            'user' => $user->id,
+            'token' => 'wrong-token-not-in-cache',
+        ]);
+        $this->get($signedInvalid)
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error');
+
+        $this->assertTrue($user->fresh()->hasGoogle2faEnabled());
+    }
+
+    public function test_mfa_reset_send_endpoint_is_rate_limited_after_three_requests(): void
+    {
+        Mail::fake();
+
+        $service = app(GoogleAuthenticatorService::class);
+        $user = User::factory()->create([
+            'google2fa_secret' => $service->generateSecret(),
+            'google2fa_enabled_at' => now(),
+        ]);
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect(route('two-factor.challenge', absolute: false));
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->post(route('two-factor.recovery.send'))
+                ->assertRedirect(route('two-factor.challenge'))
+                ->assertSessionHas('status');
+        }
+
+        $this->post(route('two-factor.recovery.send'))
+            ->assertRedirect(route('two-factor.challenge'))
+            ->assertSessionHas('error');
+
+        Mail::assertSent(TwoFactorResetMail::class, 3);
+    }
+
+    public function test_master_admin_can_reset_pemohon_mfa_while_staff_and_non_admins_are_guarded(): void
+    {
+        $service = app(GoogleAuthenticatorService::class);
+        $admin = User::factory()->create([
+            'role' => 'master_admin',
+            'status_akun' => 'master_admin',
+            'status_verifikasi' => 'terverifikasi',
+        ]);
+        $kasi = User::factory()->kasi()->create();
+        $pemohon = User::factory()->create([
+            'role' => 'pemohon',
+            'google2fa_secret' => $service->generateSecret(),
+            'google2fa_enabled_at' => now(),
+        ]);
+
+        // Non-admin cannot reset MFA
+        $this->actingAs($kasi)
+            ->post(route('admin.verifikasi.reset-mfa', $pemohon))
+            ->assertForbidden();
+        $this->assertTrue($pemohon->fresh()->hasGoogle2faEnabled());
+
+        // Master Admin sees Reset MFA button on detail page
+        $this->actingAs($admin)
+            ->get(route('admin.verifikasi.show', $pemohon))
+            ->assertOk()
+            ->assertSee('Reset MFA');
+
+        // Master Admin cannot reset MFA on internal staff account
+        $this->actingAs($admin)
+            ->post(route('admin.verifikasi.reset-mfa', $kasi))
+            ->assertSessionHas('error');
+
+        // Master Admin resets pemohon MFA successfully
+        $this->actingAs($admin)
+            ->from(route('admin.verifikasi.show', $pemohon))
+            ->post(route('admin.verifikasi.reset-mfa', $pemohon))
+            ->assertRedirect(route('admin.verifikasi.show', $pemohon))
+            ->assertSessionHas('status');
+
+        $pemohon->refresh();
+        $this->assertFalse($pemohon->hasGoogle2faEnabled());
+        $this->assertNull($pemohon->google2fa_secret);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'admin_reset_mfa',
+            'user_id' => $admin->id,
+            'resource_id' => $pemohon->id,
+        ]);
+
+        // Next login redirects pemohon directly to QR setup
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => $pemohon->email,
             'password' => 'password',
         ])->assertRedirect(route('two-factor.setup', absolute: false));
     }
